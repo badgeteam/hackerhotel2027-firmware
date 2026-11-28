@@ -449,6 +449,7 @@ the persistent record at 61 .. 62 KB. In RAM, the firmware is at
 | `webusb_protocol.h` | the USB protocol |
 | `usb_descriptors.h` | the USB descriptors: WinUSB for Windows (Microsoft OS 2.0), the WebUSB landing page, the serial number |
 | `tools/badge.py` | the item store, the name, run and stop, from the command line (needs pyusb); `--serial` picks one of several badges; `bringup` lights the LEDs one at a time and prints their designators |
+| `tools/hw_test/hw_test.sh` | tests a real badge on USB: USB edge cases, a protocol fuzz, the item store, infrared timing, and shots with a HH2025 banana. Leaves the badge as it was. Not in CI. See `CONTRIBUTING.md` |
 | `tools/deploy_webui.sh` | publishes `webui/` of the current commit to a web server |
 | `tools/extract_board_data.py` | makes `webui/board_data.js` from the KiCad board in the hardware repository |
 | `tools/gen_layout.py` | makes `layout.c` and `webui/layout_data.js` from `webui/board_data.js` |

@@ -242,7 +242,7 @@ a new board.
 | `--web`: the setup page on localhost, any browser | done: [#3] | The whole web interface. |
 | `parity.py`: C and Rust frame by frame | replaced | One firmware now. |
 | `ir_game.py`: 4 in a row on two emulators, also with 30 % of packets lost | partly: [#38] | `tools/four_test` plays whole games on two emulators, without lost packets. |
-| USB protocol fuzz test, 200 000-frame soak | partly | `tools/app_test` gives every app random buttons in the emulator. No USB fuzz test. |
+| USB protocol fuzz test, 200 000-frame soak | partly | `tools/hw_test` sends random and malformed commands to a badge on USB, with USB edge cases and a store stress test. `tools/app_test` gives every app random buttons in the emulator. No long soak. |
 | `tools/sim/docs_gifs.sh`: GIFs of every screen for the docs | untracked | The docs here have no GIFs. |
 | CI fails the build over 61440 bytes, the most the `wchisp` command-line tool can flash without harm there ([README][r-tools]) | untracked | The linker stops at 30720 B (`ledmatrix.ld`). The `wchisp` command-line tool can erase the start of the item store from 29697 B (see [Hardware notes](#hardware-notes)). Nothing checks for that. The firmware is 23852 B now. |
 | `tools/gen_layout.py` from the KiCad board | partly | Now from `webui/board_data.js`; the script that makes that file is missing ([#13]). |
@@ -348,8 +348,8 @@ decision first: is it worth the flash, and is it worth the work?
 12. **A bring-up checklist** for this firmware, as the old BRINGUP.md
     was. Done: `docs/BRINGUP.md`, from visual inspection to the standby
     current, with the parts and nets from the KiCad files.
-13. **More tests:** a USB protocol fuzz test, and 4 in a row on two
-    emulators with lost packets.
+13. **More tests:** a USB protocol fuzz test: done (`tools/hw_test`, on
+    a badge). Still open: 4 in a row on two emulators with lost packets.
 14. **GIFs in the docs**, recorded from the emulator.
 15. **A chord rule for the menu:** hold A opens the menu only when A is
     the only button down. Probably not needed.

@@ -171,6 +171,43 @@ a badge to test it.
 For a newly assembled board, follow the checklist in `docs/BRINGUP.md`
 first.
 
+### The hardware test
+
+`tools/hw_test/hw_test.sh` tests a real badge over USB in about a
+minute. Run it before you merge a pull request that changes the
+firmware. Plug in a badge with that firmware, and click **Disconnect**
+in the web interface first. It needs pyusb, and pyserial for the banana
+(`PYTHON=` picks the Python that has them).
+
+```sh
+tools/hw_test/hw_test.sh                  # every section
+tools/hw_test/hw_test.sh usb ir           # only these sections
+tools/hw_test/hw_test.sh --no-banana      # without the banana
+tools/hw_test/hw_test.sh --serial SERIAL  # one of several badges
+```
+
+The sections are `usb` (USB edge cases: requests again, stalls, bus
+resets, descriptors during traffic), `fuzz` (random and malformed
+commands), `store` (fill the free space of the item store and empty it
+again), `ir` (a test app sends each kind of frame, and the badge's own
+receiver must hear it with the right timing) and `banana`. The `banana`
+section needs a Hacker Hotel 2025 banana on USB, in its mode 0 and
+pointed at the badge: its shots must reach the badge, and the badge's
+shots must reach it. A run takes one of the banana's 5 lives (up to 3
+if its `Hit!` goes missing). After the 5th hit, hold the banana's btn1.
+Without a banana, the section is skipped.
+
+The test prints a table of the results and exits with an error if a
+check failed. `CLEAR_FEATURE(ENDPOINT_HALT)` is a known failure (#91):
+it shows as XFAIL and does not fail the run. Once that is fixed, it
+shows as XPASS: then make it a normal check.
+
+The badge is left as it was, also when a check fails or you press
+Ctrl-C: its items, boot item, name and brightness. The test deletes only
+the items it added, and never sends `STORE_ERASE`, `PATTERN_BEGIN` or
+`BOOT_ROM`. It is not part of `tools/run_tests.sh` or CI, because it
+needs a badge.
+
 ## The app API
 
 `apps/hhapp.h` is the interface between the firmware and the apps, and

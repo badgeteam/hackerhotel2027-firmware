@@ -291,7 +291,10 @@ def run(app, paths, emus):
     check(wait_for(lambda: logged(a, "nametag: new ERIN"), 2), "E7 under it a beacon: A learns ERIN")
     check(battery(a.wait_frames()), "E7 the battery stays")
     a.press(BTN_C)
-    check(wait_for(lambda: shows(a, "HI ERIN"), 2), "E7 C hides it: HI ERIN")
+    # The style is still GLITCH (E6), which garbles the text 120..250 ms in
+    # every 0.7 s, and under load only a few frames get looked at: give it
+    # most of the time HI shows (POP_MIN_MS, 3 s, and the scroll after it)
+    check(wait_for(lambda: shows(a, "HI ERIN"), 4.5), "E7 C hides it: HI ERIN")
 
 
 if __name__ == "__main__":

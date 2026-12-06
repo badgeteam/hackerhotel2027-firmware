@@ -5,7 +5,9 @@
 #include "font.h"
 #include "layout.h"
 #include "persist.h"
+#include "power.h"
 #include "store.h"
+#include "vsense.h"
 
 #define FRAME_MS 33              // about 30 frames per second
 #define HOLD_MS 700              // a press this long is a hold, shorter a tap
@@ -17,9 +19,9 @@
 #define KEY_NEXT HH_BTN_D
 
 // The menu's entries: the name tag, the store's items, then the settings
-enum { ENTRY_NAMETAG, ENTRY_ITEM, ENTRY_EDIT, ENTRY_BRIGHTNESS, ENTRY_KEYS, ENTRY_SLEEP, ENTRY_UPDATE };
+enum { ENTRY_NAMETAG, ENTRY_ITEM, ENTRY_EDIT, ENTRY_BRIGHTNESS, ENTRY_BATTERY, ENTRY_KEYS, ENTRY_SLEEP, ENTRY_UPDATE };
 #define ENTRIES_BEFORE_ITEMS 1
-#define ENTRIES_AFTER_ITEMS 5
+#define ENTRIES_AFTER_ITEMS 6
 
 // The characters of the name editor, in the order previous / next step
 // through them
@@ -127,6 +129,127 @@ void Menu_DrawBrightness(void) {
     for (int i = 0; i < HH_BRIGHTNESS_LEVELS; i++) set_slot(layout_grid[MENU_LEVEL_Y][3 + 2 * i], i <= level ? 255 : 40);
 }
 
+// A battery icon, upright, columns 4..12 and rows 2..14: the same pixel
+// math as the charging screen style (apps/nametag/styles.c, STYLE_BATTERY),
+// redrawn here directly on the grid since the firmware has no style_draw of
+// its own. `level` 0..10 fills it from empty; 11 and up is full and static.
+static void draw_battery_icon(unsigned level) {
+    for (int y = 0; y < HH_GRID_H; y++)
+        for (int x = 0; x < HH_GRID_W; x++) {
+            unsigned u = (unsigned)x - 4, w = (unsigned)y - 2;
+            uint8_t v;
+            if (u > 8 || w > 12 || (!w && u - 3 > 2))
+                v = 0;  // off the icon
+            else if (!w || u - 1 > 6 || w - 2 > 9)
+                v = 120;  // the tip and the outline
+            else
+                v = u - 2 <= 4 && w - 3 <= 7 && w + level >= 11 ? 255 : 0;  // the fill
+            set_slot(layout_grid[y][x], v);
+        }
+}
+
+// A 3 x 5 digit, just for the voltage (X.XXv): font.c's 5 x 8 font is too
+// wide to fit "4.98v" (5 characters, 29 columns at FONT_ADVANCE 6) in the
+// grid's 17 columns without scrolling. One row per byte, bit 2 its left column.
+static const uint8_t MINI_DIGITS[10][5] = {
+    {0x7, 0x5, 0x5, 0x5, 0x7},  // 0
+    {0x2, 0x6, 0x2, 0x2, 0x7},  // 1
+    {0x7, 0x1, 0x7, 0x4, 0x7},  // 2
+    {0x7, 0x1, 0x7, 0x1, 0x7},  // 3
+    {0x5, 0x5, 0x7, 0x1, 0x1},  // 4
+    {0x7, 0x4, 0x7, 0x1, 0x7},  // 5
+    {0x7, 0x4, 0x7, 0x5, 0x7},  // 6
+    {0x7, 0x1, 0x1, 0x1, 0x1},  // 7
+    {0x7, 0x5, 0x7, 0x5, 0x7},  // 8
+    {0x7, 0x5, 0x7, 0x1, 0x7},  // 9
+};
+static const uint8_t MINI_V[5] = {0x5, 0x5, 0x5, 0x5, 0x2};
+
+static void draw_mini_glyph(int x, int y, const uint8_t rows[5], uint8_t value) {
+    for (int r = 0; r < 5; r++)
+        for (int c = 0; c < 3; c++)
+            if (rows[r] >> (2 - c) & 1) set_slot(layout_grid[y + r][x + c], value);
+}
+
+// The voltage, X.XXv: 2 digits (3 cols) + the decimal point (1 col, sharing
+// the gap after the first) + 2 digits (3 cols + 1 col gap, twice) + v (3
+// cols) = 15 columns, centred with a 1-column margin either side.
+static void draw_voltage(unsigned mv, int y, uint8_t value) {
+    unsigned tenths = mv % 1000 / 10;
+    int x = 1;
+    draw_mini_glyph(x, y, MINI_DIGITS[mv / 1000 % 10], value);
+    set_slot(layout_grid[y + 4][x + 3], value);  // the decimal point
+    draw_mini_glyph(x + 4, y, MINI_DIGITS[tenths / 10], value);
+    draw_mini_glyph(x + 8, y, MINI_DIGITS[tenths % 10], value);
+    draw_mini_glyph(x + 12, y, MINI_V, value);
+}
+
+// A generic single-cell LiPo's open-circuit voltage at 1/8 steps of state
+// of charge (12.5 % apart, to match the icon's 8 fill steps), lowest first:
+// a guess, not a measurement (this reads VDD, not the cell itself, and the
+// real curve depends on the cell, its age, the load and temperature).
+static const uint16_t SOC_MV[8] = {3670, 3750, 3780, 3820, 3880, 3950, 4040, 4200};
+
+static unsigned battery_level(unsigned mv) {
+    unsigned level = 0;
+    while (level < 8 && mv >= SOC_MV[level]) level++;
+    return level;
+}
+
+// BATTERY in the menu: while the battery charges (power.h), the icon fills
+// over and over, a row every 300 ms (PB22, the XT4054's CHRG output); while
+// it does not, the voltage from the internal ADC (vsense.h) and the icon,
+// filled to the step SOC_MV puts it at, alternate every 2 s, both ms since
+// this entry was reached (s_shown_ms, as Text_DrawLabel uses for the title
+// it replaces).
+static void draw_battery(void) {
+    if (Power_Charging()) {
+        draw_battery_icon(s_shown_ms / 300 % 11);
+        return;
+    }
+    if (s_shown_ms / 2000 % 2) {
+        draw_battery_icon(battery_level(Vsense_MilliVolts()));
+        return;
+    }
+    draw_voltage(Vsense_MilliVolts(), 6, 255);
+}
+
+// Charging: a bright green wave runs from the hub (rank 0) to the tip
+// (rank 6) along every arm and loops, like current flowing into the cell;
+// a cooling blue tint and a fading tail behind it. ARM_WAVE_MS: one sweep.
+#define ARM_WAVE_MS 900
+static void draw_arms_charging(uint32_t t) {
+    int head = (int)(t % ARM_WAVE_MS) * 7 / ARM_WAVE_MS;  // the wave's leading edge, rank 0 .. 6
+    for (int i = 0; i < HH_RGB_COUNT; i++) {
+        const hh_rgb_t* led = &layout_rgb[i];
+        int behind = head - led->rank;  // > 0: already swept over; 0: the bright head; < 0: not yet
+        uint8_t g = behind < 0 ? 20 : behind == 0 ? 255 : behind < 3 ? (uint8_t)(200 - behind * 40) : 110;
+        LEDMatrix_SetSlot(led->r, 0);
+        LEDMatrix_SetSlot(led->g, g);
+        LEDMatrix_SetSlot(led->b, (uint8_t)(g / 3));  // a cool cast, not a warm one
+    }
+}
+
+// Not charging: battery_level() (0 .. 8) as how far up each arm is lit,
+// rank 0 .. 6; red low, amber mid, green high. A dim ripple runs from the
+// top of the lit part down to the hub and loops, like charge draining out.
+// ARM_RIPPLE_MS: one sweep.
+#define ARM_RIPPLE_MS 1500
+static void draw_arms_draining(unsigned level, uint32_t t) {
+    int lit = (int)level * 6 / 8;  // the topmost lit rank, 0 .. 6
+    uint8_t cr = level <= 5 ? 220 : 0;
+    uint8_t cg = level <= 2 ? 20 : level <= 5 ? 150 : 200;
+    int ripple = lit - (int)((t % ARM_RIPPLE_MS) * (unsigned)(lit + 1) / ARM_RIPPLE_MS);
+    for (int i = 0; i < HH_RGB_COUNT; i++) {
+        const hh_rgb_t* led = &layout_rgb[i];
+        int d = lit - led->rank;
+        uint8_t v = d < 0 ? 0 : led->rank == (unsigned)ripple ? 60 : 255;  // past the charge: off; the ripple: dim
+        LEDMatrix_SetSlot(led->r, (uint8_t)(cr * v / 255));
+        LEDMatrix_SetSlot(led->g, (uint8_t)(cg * v / 255));
+        LEDMatrix_SetSlot(led->b, 0);
+    }
+}
+
 void Menu_Arms(uint8_t r, uint8_t g, uint8_t b) {
     for (int i = 0; i < HH_RGB_COUNT; i++) {
         const hh_rgb_t* led = &layout_rgb[i];
@@ -157,13 +280,17 @@ static void draw_menu(void) {
     int kind = entry_kind(s_cursor, &item);
     const store_item_t* it = kind == ENTRY_ITEM ? Store_Item(item) : NULL;
     // by entry kind; an item shows its name ("?" if it has gone)
-    static const char* const LABELS[] = {"NAME TAG", "?", "EDIT NAME", "BRIGHTNESS", "BUTTONS C D", "SLEEP", "UPDATE"};
+    static const char* const LABELS[] = {"NAME TAG", "?", "EDIT NAME", "BRIGHTNESS", "BATTERY", "BUTTONS C D", "SLEEP", "UPDATE"};
     const char* text = LABELS[kind];
     if (it) text = it->name;
     if (kind == ENTRY_KEYS && Persist_Keys() == MENU_KEYS_VERTICAL) text = "BUTTONS B D";
-    copy_label(label, text, STORE_NAME_LEN);
-    Text_DrawLabel(label, TEXT_Y, s_shown_ms, 255);
-    if (kind == ENTRY_BRIGHTNESS) Menu_DrawBrightness();
+    if (kind == ENTRY_BATTERY) {
+        draw_battery();  // takes the whole grid; no title (it would clash with the icon)
+    } else {
+        copy_label(label, text, STORE_NAME_LEN);
+        Text_DrawLabel(label, TEXT_Y, s_shown_ms, 255);
+        if (kind == ENTRY_BRIGHTNESS) Menu_DrawBrightness();
+    }
     outline(s_cursor, s_cursor + 1, entry_count());
     // The arms show the group: the name tag orange, animations purple,
     // texts blue, apps green, the badge's settings white
@@ -175,6 +302,10 @@ static void draw_menu(void) {
         Menu_Arms(0, 120, 255);
     else if (kind == ENTRY_ITEM)
         Menu_Arms(0, 255, 60);
+    else if (kind == ENTRY_BATTERY && Power_Charging())
+        draw_arms_charging(s_shown_ms);
+    else if (kind == ENTRY_BATTERY)
+        draw_arms_draining(battery_level(Vsense_MilliVolts()), s_shown_ms);
     else
         Menu_Arms(120, 120, 120);
 }
@@ -265,6 +396,7 @@ menu_result_t Menu_Tick(uint32_t elapsed_ms, uint8_t pressed, uint8_t held, uint
                     else
                         Menu_StepBrightness(1);
                     break;
+                case ENTRY_BATTERY: break;  // a view, not a setting: A does nothing
                 case ENTRY_KEYS:
                     Persist_SetKeys(Persist_Keys() == MENU_KEYS_VERTICAL ? MENU_KEYS_HORIZONTAL : MENU_KEYS_VERTICAL);
                     s_shown_ms = 0;

@@ -17,6 +17,7 @@
 #include "power.h"
 #include "standby.h"
 #include "store.h"
+#include "vsense.h"
 #include "webusb_protocol.h"
 
 #define TICK_MS 5
@@ -185,6 +186,7 @@ int main(void) {
     WebUSB_Init();
     infrared_init();
     Power_Init();
+    Vsense_Init();
 
     Persist_Init();
     // the brightness from last time (B / D, the host or an app set it)
@@ -245,6 +247,7 @@ int main(void) {
         // The charger's state, for apps' charging() and the factory test
         // (the NAMETAG app shows a charging screen)
         Power_Tick(elapsed_ms);
+        Vsense_Tick(elapsed_ms);
 
         uint8_t buttons = buttons_poll();
         uint8_t held = buttons_down();

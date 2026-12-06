@@ -56,8 +56,8 @@ void Vsense_Tick(uint32_t elapsed_ms) {
     since_ms = 0;
 
     s_mv = vsense_measure();
-    printf("Supply voltage: %u mV (%u.%03u V), charging: %s\n", s_mv, s_mv / 1000, s_mv % 1000,
-           Power_Charging() ? "yes" : "no");
+    //printf("Supply voltage: %u mV (%u.%03u V), charging: %s\n", s_mv, s_mv / 1000, s_mv % 1000,
+    //       Power_Charging() ? "yes" : "no");
 }
 
 unsigned int Vsense_MilliVolts(void) { return s_mv; }

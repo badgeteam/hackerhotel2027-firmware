@@ -74,11 +74,3 @@ factory-image : $(TARGET).bin
 flash : cv_flash
 clean : cv_clean
 	rm -f $(LINKER_SCRIPT) factory.bin
-
-# The firmware's debug log (debug_output.c, printf): SWIO, over the same
-# probe used to flash. ch32fun.mk's own "monitor"/"terminal" do the same;
-# this name is the one documented for this project.
-monitor : $(MINICHLINK)/minichlink
-	$(MINICHLINK)/minichlink -T
-
-.PHONY : monitor

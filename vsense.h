@@ -9,3 +9,6 @@
 void Vsense_Init(void);
 // Call every main loop pass; prints the supply voltage every VSENSE_INTERVAL_MS
 void Vsense_Tick(uint32_t elapsed_ms);
+// The last reading (millivolts): from Vsense_Init(), then refreshed every
+// VSENSE_INTERVAL_MS by Vsense_Tick()
+unsigned int Vsense_MilliVolts(void);

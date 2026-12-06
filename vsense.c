@@ -1,6 +1,7 @@
 #include "vsense.h"
 #include <stdio.h>
 #include "ch32fun.h"
+#include "power.h"
 
 // VREFINT: 1200 mV typical at 25 degC (CH643 datasheet; the reference
 // manual's electrical characteristics defer to it and aren't in this repo)
@@ -8,6 +9,14 @@
 #define ADC_FULL_SCALE 4096  // 12-bit
 
 #define VSENSE_INTERVAL_MS 1000
+
+static unsigned int s_mv;
+
+static unsigned int vsense_measure(void) {
+    ADC1->CTLR2 |= ADC_SWSTART;
+    while (!(ADC1->STATR & ADC_EOC)) {}
+    return (VREFINT_MV * ADC_FULL_SCALE) / ADC1->RDATAR;
+}
 
 void Vsense_Init(void) {
     RCC->APB2PCENR |= RCC_APB2Periph_ADC1;
@@ -36,12 +45,8 @@ void Vsense_Init(void) {
     while (ADC1->CTLR2 & ADC_RSTCAL) {}
     ADC1->CTLR2 |= ADC_CAL;
     while (ADC1->CTLR2 & ADC_CAL) {}
-}
 
-static uint16_t vsense_read_raw(void) {
-    ADC1->CTLR2 |= ADC_SWSTART;
-    while (!(ADC1->STATR & ADC_EOC)) {}
-    return ADC1->RDATAR;
+    s_mv = vsense_measure();  // a reading from the start, for Vsense_MilliVolts()
 }
 
 void Vsense_Tick(uint32_t elapsed_ms) {
@@ -50,6 +55,9 @@ void Vsense_Tick(uint32_t elapsed_ms) {
     if (since_ms < VSENSE_INTERVAL_MS) return;
     since_ms = 0;
 
-    unsigned int mv = (VREFINT_MV * ADC_FULL_SCALE) / vsense_read_raw();
-    printf("Supply voltage: %u mV (%u.%03u V)\n", mv, mv / 1000, mv % 1000);
+    s_mv = vsense_measure();
+    printf("Supply voltage: %u mV (%u.%03u V), charging: %s\n", s_mv, s_mv / 1000, s_mv % 1000,
+           Power_Charging() ? "yes" : "no");
 }
+
+unsigned int Vsense_MilliVolts(void) { return s_mv; }

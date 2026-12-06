@@ -2,7 +2,7 @@ all : flash
 
 TARGET:=ledmatrix
 TARGET_MCU:=CH643Q
-ADDITIONAL_C_FILES:=debug_output.c ch643_ledpwm.c buttons.c standby.c bootloader.c infrared.c ir_codec.c power.c webusb_protocol.c flash_pages.c store.c persist.c pattern_player.c la04.c app_host.c app_util.c layout.c font.c nametag.c menu.c tools/saverestore.S
+ADDITIONAL_C_FILES:=debug_output.c ch643_ledpwm.c buttons.c standby.c bootloader.c infrared.c ir_codec.c power.c vsense.c webusb_protocol.c flash_pages.c store.c persist.c pattern_player.c la04.c app_host.c app_util.c layout.c font.c nametag.c menu.c tools/saverestore.S
 PREFIX?=riscv64-elf
 MINICHLINK:=$(dir $(shell which minichlink))
 
@@ -74,3 +74,11 @@ factory-image : $(TARGET).bin
 flash : cv_flash
 clean : cv_clean
 	rm -f $(LINKER_SCRIPT) factory.bin
+
+# The firmware's debug log (debug_output.c, printf): SWIO, over the same
+# probe used to flash. ch32fun.mk's own "monitor"/"terminal" do the same;
+# this name is the one documented for this project.
+monitor : $(MINICHLINK)/minichlink
+	$(MINICHLINK)/minichlink -T
+
+.PHONY : monitor

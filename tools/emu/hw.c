@@ -58,6 +58,7 @@
 #include "infrared.h"
 #include "pattern_player.h"
 #include "standby.h"
+#include "vsense.h"
 #include "webusb_protocol.h"
 
 GPIO_TypeDef emu_gpio[3];
@@ -221,6 +222,20 @@ static void set_buttons(uint8_t held) {
 }
 
 static bool any_button(void) { return (~GPIOB->INDR & (1u << 20 | 1u << 18)) || (~GPIOC->INDR & (1u << 4 | 1u << 5)); }
+
+// --- Supply voltage (vsense.h) --------------------------------------------------
+
+// vsense.c reads the chip's own VDD through the internal ADC: not modelled
+// here (the stub ch32fun.h has no ADC), so a plausible fixed value stands
+// in instead. VDD follows VBUS, near 5 V, whenever USB is plugged in
+// (charging or not); unplugged, it is close to the battery's own voltage,
+// here a fixed mid-charge guess.
+#define VSENSE_USB_MV 5000
+#define VSENSE_BATTERY_MV 3800
+
+void Vsense_Init(void) {}
+void Vsense_Tick(uint32_t elapsed_ms) { (void)elapsed_ms; }
+unsigned int Vsense_MilliVolts(void) { return s_vbus ? VSENSE_USB_MV : VSENSE_BATTERY_MV; }
 
 // --- USB endpoint (fsusb.h) ----------------------------------------------------
 

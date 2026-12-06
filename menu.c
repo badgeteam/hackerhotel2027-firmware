@@ -214,6 +214,42 @@ static void draw_battery(void) {
     draw_voltage(Vsense_MilliVolts(), 6, 255);
 }
 
+// Charging: a bright green wave runs from the hub (rank 0) to the tip
+// (rank 6) along every arm and loops, like current flowing into the cell;
+// a cooling blue tint and a fading tail behind it. ARM_WAVE_MS: one sweep.
+#define ARM_WAVE_MS 900
+static void draw_arms_charging(uint32_t t) {
+    int head = (int)(t % ARM_WAVE_MS) * 7 / ARM_WAVE_MS;  // the wave's leading edge, rank 0 .. 6
+    for (int i = 0; i < HH_RGB_COUNT; i++) {
+        const hh_rgb_t* led = &layout_rgb[i];
+        int behind = head - led->rank;  // > 0: already swept over; 0: the bright head; < 0: not yet
+        uint8_t g = behind < 0 ? 20 : behind == 0 ? 255 : behind < 3 ? (uint8_t)(200 - behind * 40) : 110;
+        LEDMatrix_SetSlot(led->r, 0);
+        LEDMatrix_SetSlot(led->g, g);
+        LEDMatrix_SetSlot(led->b, (uint8_t)(g / 3));  // a cool cast, not a warm one
+    }
+}
+
+// Not charging: battery_level() (0 .. 8) as how far up each arm is lit,
+// rank 0 .. 6; red low, amber mid, green high. A dim ripple runs from the
+// top of the lit part down to the hub and loops, like charge draining out.
+// ARM_RIPPLE_MS: one sweep.
+#define ARM_RIPPLE_MS 1500
+static void draw_arms_draining(unsigned level, uint32_t t) {
+    int lit = (int)level * 6 / 8;  // the topmost lit rank, 0 .. 6
+    uint8_t cr = level <= 5 ? 220 : 0;
+    uint8_t cg = level <= 2 ? 20 : level <= 5 ? 150 : 200;
+    int ripple = lit - (int)((t % ARM_RIPPLE_MS) * (unsigned)(lit + 1) / ARM_RIPPLE_MS);
+    for (int i = 0; i < HH_RGB_COUNT; i++) {
+        const hh_rgb_t* led = &layout_rgb[i];
+        int d = lit - led->rank;
+        uint8_t v = d < 0 ? 0 : led->rank == (unsigned)ripple ? 60 : 255;  // past the charge: off; the ripple: dim
+        LEDMatrix_SetSlot(led->r, (uint8_t)(cr * v / 255));
+        LEDMatrix_SetSlot(led->g, (uint8_t)(cg * v / 255));
+        LEDMatrix_SetSlot(led->b, 0);
+    }
+}
+
 void Menu_Arms(uint8_t r, uint8_t g, uint8_t b) {
     for (int i = 0; i < HH_RGB_COUNT; i++) {
         const hh_rgb_t* led = &layout_rgb[i];
@@ -266,6 +302,10 @@ static void draw_menu(void) {
         Menu_Arms(0, 120, 255);
     else if (kind == ENTRY_ITEM)
         Menu_Arms(0, 255, 60);
+    else if (kind == ENTRY_BATTERY && Power_Charging())
+        draw_arms_charging(s_shown_ms);
+    else if (kind == ENTRY_BATTERY)
+        draw_arms_draining(battery_level(Vsense_MilliVolts()), s_shown_ms);
     else
         Menu_Arms(120, 120, 120);
 }

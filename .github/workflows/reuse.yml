@@ -1,0 +1,24 @@
+# Checks that every file has a copyright and a license, by the REUSE
+# specification (https://reuse.software): a file's own SPDX header, or
+# REUSE.toml. See "License and credit" in CONTRIBUTING.md.
+name: REUSE
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  reuse:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: fsfe/reuse-action@v6

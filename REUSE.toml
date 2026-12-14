@@ -1,0 +1,25 @@
+# REUSE (https://reuse.software): who holds the copyright on each file, and
+# under which license. A file's own SPDX header comes first; this file
+# covers the files without one. See "License and credit" in CONTRIBUTING.md.
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 the badge.team contributors"
+SPDX-License-Identifier = "MIT"
+
+# A copy of ch32fun (https://github.com/cnlohr/ch32fun), with its own
+# license in ch32fun/LICENSE
+[[annotations]]
+path = "ch32fun/**"
+precedence = "closest"
+SPDX-FileCopyrightText = [
+    "2023-2024 CNLohr <lohr85@gmail.com>, et. al.",
+    "2021 Nanjing Qinheng Microelectronics Co., Ltd.",
+    "2023-2024 E. Brombaugh",
+    "2023-2024 A. Mandera",
+    "2005-2020 Rich Felker, et al.",
+    "2013,2014 Michal Ludvig <michal@logix.cz>",
+]
+SPDX-License-Identifier = "MIT"

@@ -7,7 +7,7 @@ For every apps/build/<name>.hhapp it writes webui/apps/<name>.hhapp, and
 webui/apps/index.json lists them with what the web interface shows: the
 name it stores the app under, the size, the app API version the app
 needs (from its header), and a description (the first sentences of the
-comment at the top of the app's first .c file).
+comment at the top of the app's first .c file, without its SPDX lines).
 
 apps/recommended.txt names the recommended set: the apps a badge ships
 with, in the order they are installed. index.json lists them under
@@ -48,7 +48,9 @@ def description(app_dir: Path) -> str:
     for line in sources[0].read_text().splitlines() if sources else []:
         if not line.startswith("//"):
             break
-        lines.append(line[2:].strip())
+        line = line[2:].strip()
+        if line and not line.startswith("SPDX-"):  # the REUSE header is not shown
+            lines.append(line)
     text = " ".join(lines)
     return text
 

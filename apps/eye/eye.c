@@ -1,3 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Paul Honig
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: MIT
+//
+// Eye, ported by Paul Honig (ranzbak) from the Rust firmware.
+//
 // One big eye: the centre grid is the eyeball, the RGB LEDs on the arms its
 // lashes. It looks around, blinks, and now and then opens its pupil wide to
 // search and tightens it to focus. Every 30 to 60 s it has a mood: a wink,

@@ -309,9 +309,41 @@ tree. It also builds the firmware of that commit for the **Firmware**
 panel, so commit the firmware sources first. Deploy from `main`, after
 the merge.
 
-## License
+## License and credit
 
 By contributing, you agree that your contribution is licensed under the
 MIT license in `LICENSE`. `ch32fun/` is a copy of
 [ch32fun](https://github.com/cnlohr/ch32fun) and keeps its own MIT
 license, in `ch32fun/LICENSE`.
+
+The repository follows the [REUSE](https://reuse.software) specification.
+The license texts are in `LICENSES/`. A file without its own SPDX header
+falls under `REUSE.toml`: "the badge.team contributors", MIT.
+
+Give your name in each file that you write or change a lot. Put it in an
+SPDX header at the top of the file, with the year:
+
+```c
+// SPDX-FileCopyrightText: 2026 Your Name
+// SPDX-License-Identifier: MIT
+```
+
+- A new file: add the header. You are the first name.
+- A file that already has a header: add your line under the others if you
+  add or rewrite a real part of it (a feature, a mood, a game mode). A
+  fix of a few lines needs no line.
+- A file that you port or copy from somewhere else: keep the names and the
+  license of the original, and say where it came from in the comment
+  under the header.
+- Never remove a name from a header.
+
+In a script, use `#` comments; in HTML or SVG, `<!-- -->`. A file that
+cannot have a comment (JSON, a binary) goes into `REUSE.toml`.
+
+Check before you send the change (`pipx install reuse`):
+
+```
+reuse lint
+```
+
+The REUSE workflow runs the same check on each pull request.

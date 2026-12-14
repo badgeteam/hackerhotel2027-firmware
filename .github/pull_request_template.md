@@ -9,6 +9,7 @@ Refer to the issue, for example "Fixes #52". -->
 - [ ] New or changed tests cover this change
 - [ ] Tried in the emulator (`python3 tools/emu/emu.py --web`)
 - [ ] Tried on a badge (needed when it touches the hardware)
+- [ ] My name is in the SPDX header of the files that I wrote or changed a lot, and `reuse lint` passes
 
 <!-- What did you try, and what did you see? If it touches the hardware and
 you have no badge, say so. -->

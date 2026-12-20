@@ -8,10 +8,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// How the menu and the editor use the buttons (Persist_Keys()): the two
-// pairs that lie at 90 degrees to each other on the badge
-#define MENU_KEYS_HORIZONTAL 0  // C previous, D next (the bottom pair); B back
-#define MENU_KEYS_VERTICAL 1    // B previous, D next (the right pair); C back
+// The buttons in the menu and the editor: C previous, D next, B back,
+// tap A choose, hold A close (save, in the editor).
 
 typedef enum {
     MENU_OPEN,     // still open
@@ -29,7 +27,8 @@ void Menu_Open(uint8_t current);
 // went down (buttons_poll) and are down (buttons_down)
 menu_result_t Menu_Tick(uint32_t elapsed_ms, uint8_t pressed, uint8_t held, uint8_t* item);
 
-// One brightness level up (dir 1) or down (dir -1): the B and D shortcuts
+// One brightness level up (dir 1) or down (dir -1): the menu's BRIGHTNESS
+// and apps' brightness()
 void Menu_StepBrightness(int dir);
 // The level of the brightness now: the highest of them at or below it, 0 .. 5
 int Menu_BrightnessLevel(void);
@@ -37,8 +36,7 @@ int Menu_BrightnessLevel(void);
 // The brightness level on the grid, as BRIGHTNESS in the menu shows it:
 // one dot per level in row MENU_LEVEL_Y, bright up to the level now and
 // dim above it, with that row and the rows above and below it dark around
-// the dots, so it shows over anything. The main loop also draws it for a
-// moment when B or D change the brightness outside apps.
+// the dots, so it shows over anything.
 #define MENU_LEVEL_Y 13
 void Menu_DrawBrightness(void);
 

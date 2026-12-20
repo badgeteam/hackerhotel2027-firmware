@@ -6,8 +6,9 @@ hh27-emu talks on stdin/stdout as tools/emu/emu.py does (hw.c lists the
 lines): "u <hex>" a USB packet and "U <hex>" its reply, "b <hex>" the
 buttons held, "F <hex>" a frame, "P <hex>" / "p <hex>" an IR packet sent /
 received, "s <team> <trigger> <command> <parameter>" a banana shot received,
-"R <carrier> <us>..." a raw IR frame sent, "B" the badge goes into the boot
-ROM (and the emulator exits).
+"R <carrier> <us>..." a raw IR frame sent, "S 1" / "S 0" the badge goes into
+standby / wakes up, "B" the badge goes into the boot ROM (and the emulator
+exits).
 """
 import os
 import queue
@@ -75,6 +76,8 @@ class Emu:
         self.log = []      # the firmware's log lines ("L"), apps' print() too
         self.peers = []    # emulators that receive its IR packets (link())
         self.boot_rom = None  # when it went into the boot ROM (time.time())
+        self.asleep = False   # in standby now ("S 1"; a button wakes it)
+        self.sleeps = 0       # how often it went into standby
         self.lock = threading.Lock()
         threading.Thread(target=self._read, daemon=True).start()
 
@@ -90,6 +93,9 @@ class Emu:
                 self.log.append(rest)
             elif kind == "B":
                 self.boot_rom = time.time()
+            elif kind == "S":
+                self.asleep = rest == "1"
+                self.sleeps += self.asleep
             elif kind == "P":
                 self.ir_sent.append(bytes.fromhex(rest))
                 for peer in self.peers:

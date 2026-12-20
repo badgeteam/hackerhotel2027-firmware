@@ -72,7 +72,7 @@ each pin. The driver uses them like this:
 1. **Gamma 2.2, into the duty.** The values are brightness as a screen
    shows it, and the LEDs are linear. Any value above 0 gets a duty of at
    least 1, so the faintest values glow.
-2. **Global brightness, into the luminance.** Buttons B and D set it, and
+2. **Global brightness, into the luminance.** The menu's BRIGHTNESS sets it, and
    the badge keeps it when it is powered off (`persist.c`). Brightness b
    gives b / 4 of the 64 luminance steps (255: full).
 

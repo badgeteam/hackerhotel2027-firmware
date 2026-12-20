@@ -78,30 +78,29 @@ C bottom left, D bottom right.
 | Button | |
 |---|---|
 | **Hold A** | the menu, also from an app (hold it for a second there) |
-| **Tap C** | the next animation or text (when no app runs): see below |
-| **B** / **D** | brighter / dimmer (when no app runs) |
+| **Tap A** | sleep (when no app runs): see SLEEP below |
+| **Tap C** / **Tap D** | the previous / next animation or text (when no app runs): see below |
 | **Hold C + D** for 3 s | the USB boot ROM, from anywhere: see UPDATE below |
 
 When no app runs and the menu is closed:
 
-- **B** and **D** show the brightness level for a second at the bottom of
-  the grid, over what runs: six dots, one for each level, bright up to
-  the level now.
-- **A tap of C** starts the next animation or text, in the menu's
+- **A tap of A** puts the badge to sleep, as SLEEP in the menu does. It
+  acts when you let go of A, before the press becomes a hold (which opens
+  the menu). A with another button down at any moment of the press is no
+  tap.
+- **A tap of D** starts the next animation or text, in the menu's
   order. After the last one comes the name tag, and after the name tag
-  the first stored animation or text. With none stored, the name tag
-  stays. A tap is shorter than half a second, and acts when you let go
-  of C. C with D down at any moment of the press is no tap.
-- **C skips apps.** An app gets C itself, so C does not browse while an
-  app runs, and a tap of C never starts one: start an app from the menu.
-  That includes the app a badge starts at power-on (the recommended set
-  starts the NAMETAG app, which looks like the name tag). To browse from
-  an app, hold A for the menu and pick NAME TAG: a tap of C then starts
-  the first animation or text.
-- Only C steps through the items, and only forward: B and D stay the
-  brightness. C goes forward even though it is "previous" in the menu:
-  with one button, forward is the way round the ring. The menu's BUTTONS
-  setting changes only the menu and the name editor, not this.
+  the first stored animation or text. **A tap of C** goes the other way:
+  from the name tag to the last one. With none stored, the name tag
+  stays. A tap is shorter than half a second, and acts when you let go.
+  C and D down together at any moment of the press is no tap.
+- **C and D skip apps.** An app gets the buttons itself, so C and D do
+  not browse while an app runs, and a tap never starts one: start an app
+  from the menu. That includes the app a badge starts at power-on (the
+  recommended set starts the NAMETAG app, which looks like the name tag).
+  To browse from an app, hold A for the menu and pick NAME TAG: a tap of
+  D then starts the first animation or text.
+- B does nothing here. The brightness is in the menu (BRIGHTNESS).
 
 **The menu** lists the name tag, every stored animation, text and app,
 and the badge's settings. The name of the entry shows on the grid, the
@@ -131,12 +130,9 @@ The settings in the menu:
 - **BRIGHTNESS:** each tap is one level brighter, then back to the
   dimmest. Six dots under the label show the level. A new badge starts
   at the third level (32 of 255, 12.5 %).
-- **BUTTONS:** which pair steps through the menu. `C D` is the bottom pair,
-  side by side (the default). `B D` is the right pair, one above the
-  other: then B is previous, and in the editor C is the previous
-  position.
 - **SLEEP:** standby until you press a button. USB disconnects while the
-  badge sleeps.
+  badge sleeps. A tap of A outside the menu does the same, when no app
+  runs.
 - **UPDATE:** reboot into the USB boot ROM, to flash new firmware.
   Holding C and D together for 3 s does the same from anywhere: on the
   name tag, in the menu, in an app or in the factory test. An arrow runs
@@ -465,7 +461,7 @@ the persistent record at 61 .. 62 KB. In RAM, the firmware is at
 | `tools/usb_test/run.sh` | checks the USB descriptors' lengths on the PC, and the C + D boot ROM chord on the emulator |
 | `tools/nametag_app_test/run.sh` | checks the NAMETAG app (`apps/nametag`): badges that meet, the panel, a power cycle, a plain badge that drops packets, a badge with older firmware (SAY HI), banana shots, on emulators (its charging screen: `tools/charge_test/run.sh`) |
 | `tools/brightness_test/run.sh` | checks the brightness on the emulator: the start value, the USB command and `tools/badge.py brightness`, the level on the grid |
-| `tools/browse_test/run.sh` | checks that a tap of C steps through the animations and texts on the emulator and skips the apps, and that long presses and C + D do not |
+| `tools/browse_test/run.sh` | checks that taps of C and D step through the animations and texts on the emulator and skip the apps, that long presses and C + D do not, and that a tap of A puts the badge to sleep |
 | `tools/emu/headless.py` | the emulator without a window, for tests: USB, buttons, infrared, USB power and charging, a fresh start, the text on the grid |
 | `tools/isp_test/isp_test.js` | tests the web interface's firmware update offline (`node tools/isp_test/isp_test.js`) |
 | `tools/emu/` | the emulator (see above); `hw.c` stands in for the hardware, `rv32.c` runs the apps |

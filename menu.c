@@ -16,12 +16,14 @@
 #define REPEAT_DELAY_MS 400      // previous / next held: repeat after this
 #define REPEAT_MS 110            // and then every this
 #define TEXT_Y 4                 // the label's top row
+#define KEY_PREV HH_BTN_C
 #define KEY_NEXT HH_BTN_D
+#define KEY_BACK HH_BTN_B
 
 // The menu's entries: the name tag, the store's items, then the settings
-enum { ENTRY_NAMETAG, ENTRY_ITEM, ENTRY_EDIT, ENTRY_BRIGHTNESS, ENTRY_BATTERY, ENTRY_KEYS, ENTRY_SLEEP, ENTRY_UPDATE };
+enum { ENTRY_NAMETAG, ENTRY_ITEM, ENTRY_EDIT, ENTRY_BRIGHTNESS, ENTRY_BATTERY, ENTRY_SLEEP, ENTRY_UPDATE };
 #define ENTRIES_BEFORE_ITEMS 1
-#define ENTRIES_AFTER_ITEMS 6
+#define ENTRIES_AFTER_ITEMS 5
 
 // The characters of the name editor, in the order previous / next step
 // through them
@@ -42,9 +44,6 @@ static uint32_t s_repeat_ms;
 
 static char s_name[HH_NAME_MAX + 1];  // the editor's name, blank-padded
 static uint8_t s_pos;                 // the editor's position
-
-static uint8_t key_prev(void) { return Persist_Keys() == MENU_KEYS_VERTICAL ? HH_BTN_B : HH_BTN_C; }
-static uint8_t key_back(void) { return Persist_Keys() == MENU_KEYS_VERTICAL ? HH_BTN_C : HH_BTN_B; }
 
 static unsigned entry_count(void) { return ENTRIES_BEFORE_ITEMS + Store_Count() + ENTRIES_AFTER_ITEMS; }
 
@@ -81,9 +80,8 @@ static int a_gesture(uint32_t elapsed_ms, uint8_t held) {
 
 // -1 / 1 for previous / next: on the press, and repeated while it is held
 static int step(uint32_t elapsed_ms, uint8_t pressed, uint8_t held) {
-    uint8_t prev = key_prev();
-    if (pressed & (prev | KEY_NEXT)) {
-        s_repeat_key = pressed & KEY_NEXT ? KEY_NEXT : prev;
+    if (pressed & (KEY_PREV | KEY_NEXT)) {
+        s_repeat_key = pressed & KEY_NEXT ? KEY_NEXT : KEY_PREV;
         s_repeat_ms = 0;
         return s_repeat_key == KEY_NEXT ? 1 : -1;
     }
@@ -280,10 +278,9 @@ static void draw_menu(void) {
     int kind = entry_kind(s_cursor, &item);
     const store_item_t* it = kind == ENTRY_ITEM ? Store_Item(item) : NULL;
     // by entry kind; an item shows its name ("?" if it has gone)
-    static const char* const LABELS[] = {"NAME TAG", "?", "EDIT NAME", "BRIGHTNESS", "BATTERY", "BUTTONS C D", "SLEEP", "UPDATE"};
+    static const char* const LABELS[] = {"NAME TAG", "?", "EDIT NAME", "BRIGHTNESS", "BATTERY", "SLEEP", "UPDATE"};
     const char* text = LABELS[kind];
     if (it) text = it->name;
-    if (kind == ENTRY_KEYS && Persist_Keys() == MENU_KEYS_VERTICAL) text = "BUTTONS B D";
     if (kind == ENTRY_BATTERY) {
         draw_battery();  // takes the whole grid; no title (it would clash with the icon)
     } else {
@@ -368,7 +365,7 @@ menu_result_t Menu_Tick(uint32_t elapsed_ms, uint8_t pressed, uint8_t held, uint
         if (s_idle_ms >= EDIT_TIMEOUT_MS) return MENU_KEEP;  // not saved
         if (dir) edit_char(dir);
         unsigned len = name_length();
-        if (pressed & key_back()) s_pos = (uint8_t)(s_pos ? s_pos - 1u : len < HH_NAME_MAX ? len : HH_NAME_MAX - 1u);
+        if (pressed & KEY_BACK) s_pos = (uint8_t)(s_pos ? s_pos - 1u : len < HH_NAME_MAX ? len : HH_NAME_MAX - 1u);
         if (a == 1) {  // next position; one blank after the end, back to the start
             s_pos = (uint8_t)(s_pos >= len || s_pos + 1 >= HH_NAME_MAX ? 0 : s_pos + 1);
             s_shown_ms = 0;
@@ -397,10 +394,6 @@ menu_result_t Menu_Tick(uint32_t elapsed_ms, uint8_t pressed, uint8_t held, uint
                         Menu_StepBrightness(1);
                     break;
                 case ENTRY_BATTERY: break;  // a view, not a setting: A does nothing
-                case ENTRY_KEYS:
-                    Persist_SetKeys(Persist_Keys() == MENU_KEYS_VERTICAL ? MENU_KEYS_HORIZONTAL : MENU_KEYS_VERTICAL);
-                    s_shown_ms = 0;
-                    break;
                 case ENTRY_SLEEP: return MENU_SLEEP;
                 default: return MENU_UPDATE;
             }

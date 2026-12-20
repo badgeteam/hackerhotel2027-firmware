@@ -4,14 +4,14 @@
 #include "ir_codec.h"  // IR_PACKET_DATA_MAX
 
 // Infrared, sent with the IR LED (D315, cathode on PB21) and received with
-// the 38kHz IR receiver module (S1, output on PB19): NEC frames, as remote
-// controls send, and packets, from badge to badge (ir_codec.h has both
-// formats).
+// the 38kHz IR receiver module (S1, output on PB19, supply from PB23): NEC
+// frames, as remote controls send, and packets, from badge to badge
+// (ir_codec.h has both formats).
 // Samsung32 frames (Samsung TV remotes) arrive as 16-bit extended NEC,
 // address 0x0707 for a Samsung TV. A held Samsung button repeats the whole
 // frame, so it never sets `repeat`.
 //
-// Uses TIM2 (38kHz carrier, remapped to PB21) and EXTI line 19.
+// Uses TIM2 (38kHz carrier, remapped to PB21), EXTI line 19 and PB23.
 
 typedef struct {
     uint16_t address;  // 8-bit for standard NEC, 16-bit for extended NEC
@@ -21,8 +21,9 @@ typedef struct {
 
 void infrared_init(void);
 
-// Stops IR, parks the LED pin (off, driven) and disables the receiver
-// interrupt. Returns whether IR was initialized, so callers can restore it.
+// Stops IR, parks the LED pin (off, driven), disables the receiver
+// interrupt and switches the receiver off (PB23 low). Returns whether IR was
+// initialized, so callers can restore it.
 bool infrared_deinit(void);
 
 // Start sending a frame in the background; returns false while a previous

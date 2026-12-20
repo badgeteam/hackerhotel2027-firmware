@@ -54,18 +54,18 @@ notes.
 | Hold ◀ + ▶ for 3 s: reboot into the USB boot ROM, after an arrow runs down the grid for a second ([USAGE][u-always]) | done: [#77] | Hold C + D for 3 s: on the name tag, in the menu, in an app and in the factory test. The same arrow, then the boot ROM. UPDATE in the menu ([#34]) and the web interface's firmware update ([#33]) also reach it. |
 | The same chord, held while USB is plugged in ([BRINGUP][bringup], steps 3 and 10) | done: [#77] | C + D held at power-on first make the safe start (the badge skips the boot item, [#1]). After 3 s the arrow runs and the boot ROM starts. |
 | Hold A + B for 3 s: the bring-up test ([USAGE][u-bringup]) | partly: [#59] | The same two switches now only leave the factory test. See [Bring-up test](#bring-up-test). |
-| Tap A on the name tag or an animation: brightness ([USAGE][u-nametag]) | replaced | Outside apps, B is brighter and D dimmer. The level shows on the grid for a second. |
-| ◀ / ▶ on the name tag or an animation: previous / next screen ([USAGE][u-nametag]) | partly: `ledmatrix.c` | A tap of C shows the next: the name tag, then every animation and text in store order, then the name tag again. Apps are skipped: an app keeps C, so browsing into one would end the browsing. The old animations are apps now, and the recommended set holds only apps, so on a new badge C has nothing to browse until people store their own animations or texts. Only forward: B and D stay the brightness, and C + D is a chord. NAME TAG in the menu leaves an app, and the next tap of C starts the first animation or text. |
+| Tap A on the name tag or an animation: brightness ([USAGE][u-nametag]) | replaced | Outside apps, a tap of A puts the badge to sleep. The brightness is only in the menu (BRIGHTNESS). |
+| ◀ / ▶ on the name tag or an animation: previous / next screen ([USAGE][u-nametag]) | done: `ledmatrix.c` | A tap of D shows the next, a tap of C the previous: the name tag, then every animation and text in store order, then the name tag again. Apps are skipped: an app keeps C and D, so browsing into one would end the browsing. The old animations are apps now, and the recommended set holds only apps, so on a new badge C and D have nothing to browse until people store their own animations or texts. C + D is a chord. NAME TAG in the menu leaves an app, and the next tap of D starts the first animation or text. |
 
 ## Menu and settings
 
 | Old feature | Status now | Notes |
 |---|---|---|
-| The menu: label on the grid, place on the outline, group on the arms, 20 s timeout ([USAGE][u-menu]) | done: [#34] | Groups now: orange the name tag, purple animations, blue texts, green apps, white settings. C / D step; the new BUTTONS setting makes it B / D. |
+| The menu: label on the grid, place on the outline, group on the arms, 20 s timeout ([USAGE][u-menu]) | done: [#34] | Groups now: orange the name tag, purple animations, blue texts, green apps, white settings. C / D step. |
 | Fixed entries: NAME, HACKER HOTEL, 6 animations, 11 games, VICTORY, EDIT NAME, LIGHT, SPONSORS, SLEEP | replaced: [#1], [#34] | The menu lists the items in the store. The animations and games are apps in `apps/`. A new badge gets the recommended set (`apps/recommended.txt`, **Erase badge and install recommended apps** in the web interface's App library). It holds 3 of the 6 old animations and 6 of the 11 old games. The rest are in the web interface's App library. For VICTORY and SPONSORS, see [Challenges](#challenges-and-the-victory-dance) and [Sponsor reel](#sponsor-reel-charging-and-standby). |
-| LIGHT: 5 levels (night, 5 %, 12.5 %, 31 %, full), a bar on the grid, 12.5 % at first start ([USAGE][u-menu]) | done: [#34], [#48], `menu.c` | BRIGHTNESS has 6 levels (8, 16, 32, 64, 128, 255). Six dots under the label show the level; B / D outside apps show them for a second. A new badge starts at 32 (12.5 %). |
-| SLEEP: dark until a button; that button only wakes; USB disconnects | done: [#34], `standby.c` | The same behaviour. The standby current is not measured: [#14]. |
-| New in this firmware | done | BUTTONS ([#34]), UPDATE ([#34]), safe start ([#1]). |
+| LIGHT: 5 levels (night, 5 %, 12.5 %, 31 %, full), a bar on the grid, 12.5 % at first start ([USAGE][u-menu]) | done: [#34], [#48], `menu.c` | BRIGHTNESS has 6 levels (8, 16, 32, 64, 128, 255). Six dots under the label show the level. A new badge starts at 32 (12.5 %). |
+| SLEEP: dark until a button; that button only wakes; USB disconnects | done: [#34], `standby.c` | The same behaviour. A tap of A outside apps does the same. The standby current is not measured: [#14]. |
+| New in this firmware | done | UPDATE ([#34]), safe start ([#1]). |
 
 ## Name tag and your name
 
@@ -297,9 +297,10 @@ Some may be out of date for the current hardware revision.
 - **Early silicon.** Chip ID (0x1FFFF704) bits 7:4 are the silicon
   revision. On revision 0, GPIO CFGHR cannot be read back.
 - **Standby current.** The old Rust firmware drew 2.84 mA in standby,
-  not the datasheet's 55 µA ([#14]). But the IR receiver S1 is always on
-  (VCC through R28), and its listing gives up to 2.5 mA: it can account
-  for most of that. See `docs/BRINGUP.md`, step 12.
+  not the datasheet's 55 µA ([#14]). But the IR receiver S1 was always
+  on (VCC through R28), and its listing gives up to 2.5 mA: it can
+  account for most of that. S1 now gets its supply from PB23, which the
+  firmware switches off in standby. See `docs/BRINGUP.md`, step 12.
 
 ## Untracked gaps
 

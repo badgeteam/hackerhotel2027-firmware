@@ -12,7 +12,7 @@ void standby(void) {
     bool pattern_was_playing = PatternPlayer_Pause();
     WebUSB_Deinit();
     LEDMatrix_Deinit();
-    bool infrared_was_on = infrared_deinit();  // IR interrupts would wake us, and parks the IR LED pin
+    bool infrared_was_on = infrared_deinit();  // IR interrupts would wake us; parks the IR LED pin, powers the receiver off
 
     RCC->APB2PCENR |= RCC_AFIOEN;
     RCC->APB1PCENR |= RCC_PWREN;

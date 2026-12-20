@@ -460,6 +460,30 @@ static void m_ir_loopback(bool on) { mock_ir_loopback = on; }
 static unsigned mock_factory_passed;  // factory_passed() calls
 static void m_factory_passed(void) { mock_factory_passed++; }
 
+// The UART: what an app writes goes to mock_uart_out, what it reads is mock_uart_in
+static uint32_t mock_uart_baud;  // 0: closed
+static uint8_t mock_uart_out[256], mock_uart_in[256];
+static unsigned mock_uart_out_len, mock_uart_in_len;
+static bool m_uart_open(uint32_t baud, uint8_t format, void* buffer, unsigned size) {
+    (void)format, (void)buffer;
+    mock_uart_baud = baud >= HH_UART_BAUD_MIN && baud <= HH_UART_BAUD_MAX && size >= HH_UART_BUFFER(0) ? baud : 0;
+    return mock_uart_baud;
+}
+static void m_uart_close(void) { mock_uart_baud = 0; }
+static int m_uart_read(uint8_t* data, unsigned max) {
+    unsigned n = !mock_uart_baud ? 0 : max < mock_uart_in_len ? max : mock_uart_in_len;
+    memcpy(data, mock_uart_in, n);
+    memmove(mock_uart_in, mock_uart_in + n, mock_uart_in_len -= n);
+    return (int)n;
+}
+static unsigned m_uart_write(const void* data, unsigned length) {
+    unsigned n = !mock_uart_baud ? 0 : length < 63 ? length : 63;
+    if (n > sizeof mock_uart_out - mock_uart_out_len) mock_uart_out_len = 0;  // nobody reads it
+    memcpy(mock_uart_out + mock_uart_out_len, data, n);
+    mock_uart_out_len += n;
+    return n;
+}
+
 static const hh_api_t mock_api = {
     .version = HH_API_VERSION, .size = sizeof(hh_api_t),
     .set = m_set, .get = m_get, .clear = m_clear, .set_brightness = m_set_brightness, .brightness = m_brightness,
@@ -473,6 +497,7 @@ static const hh_api_t mock_api = {
     .step_brightness = m_step_brightness, .ir_send_packet = m_ir_send_packet, .ir_receive_packet = m_ir_receive_packet,
     .ir_receive_shot = m_ir_receive_shot, .ir_send_shot = m_ir_send_shot, .ir_send_raw = m_ir_send_raw,
     .charging = m_charging, .usb_power = m_usb_power, .ir_loopback = m_ir_loopback, .factory_passed = m_factory_passed,
+    .uart_open = m_uart_open, .uart_close = m_uart_close, .uart_read = m_uart_read, .uart_write = m_uart_write,
 };
 
 // The test's checks

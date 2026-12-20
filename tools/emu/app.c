@@ -17,7 +17,8 @@ enum {
     M_MILLIS, M_RANDOM, M_IR_SEND, M_IR_RECEIVE, M_STANDBY, M_EXIT, M_PRINT, M_NAME, M_SET_NAME, M_LOAD,
     M_SAVE, M_DRAW_TEXT, M_TEXT_WIDTH, M_POLAR, M_SET_RGB, M_SET_LINEAR, M_SIN8, M_HSV, M_ISQRT, M_ATAN8,
     M_DRAW_NUMBER, M_STEP_BRIGHTNESS, M_IR_SEND_PACKET, M_IR_RECEIVE_PACKET, M_IR_RECEIVE_SHOT, M_IR_SEND_SHOT,
-    M_IR_SEND_RAW, M_CHARGING, M_USB_POWER, M_IR_LOOPBACK, M_FACTORY_PASSED, M_COUNT
+    M_IR_SEND_RAW, M_CHARGING, M_USB_POWER, M_IR_LOOPBACK, M_FACTORY_PASSED,
+    M_UART_OPEN, M_UART_CLOSE, M_UART_READ, M_UART_WRITE, M_COUNT
 };
 _Static_assert(sizeof(hh_api_t) == 8 + 8 * M_COUNT, "app.c lists every member of hh_api_t");
 
@@ -134,6 +135,18 @@ static void trap(rv_cpu* cpu, unsigned m) {
         case M_USB_POWER: r = s_api->usb_power(); break;
         case M_IR_LOOPBACK: s_api->ir_loopback(a0 != 0); break;
         case M_FACTORY_PASSED: s_api->factory_passed(); break;
+        case M_UART_OPEN:
+            // as on the badge (app_host.c): the app's own data, not its stack
+            r = x[12] >= HH_APP_RAM_BASE && in_ram(x[12], x[13]) &&
+                s_api->uart_open(a0, (uint8_t)a1, (void*)(uintptr_t)x[12], x[13]);
+            break;
+        case M_UART_CLOSE: s_api->uart_close(); break;
+        case M_UART_READ: r = in_ram(a0, a1) ? (uint32_t)s_api->uart_read((uint8_t*)(uintptr_t)a0, a1) : 0; break;
+        case M_UART_WRITE: {
+            bool rom = a0 >= EMU_ROM_BASE && a1 <= EMU_ROM_SIZE && a0 + a1 <= EMU_ROM_BASE + EMU_ROM_SIZE;
+            r = rom || in_ram(a0, a1) ? s_api->uart_write((const void*)(uintptr_t)a0, a1) : 0;
+            break;
+        }
         default: emu_log("the app called hh_api_t member %u, which is not a function", m); break;
     }
     x[10] = r;

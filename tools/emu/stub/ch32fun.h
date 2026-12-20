@@ -11,13 +11,15 @@
 
 typedef struct { __IO uint32_t CFGLR, CFGHR, INDR, OUTDR, BSHR, BCR, LCKR, CFGXR, BSXR; } GPIO_TypeDef;
 typedef struct { __IO uint32_t ECR, PCFR1, EXTICR1, EXTICR2, CR, PCFR2, CTLR; } AFIO_TypeDef;
-typedef struct { __IO uint32_t AHBPCENR, APB1PCENR, APB2PCENR; } RCC_TypeDef;
+typedef struct { __IO uint32_t AHBPCENR, APB1PCENR, APB2PCENR, APB1PRSTR; } RCC_TypeDef;
+typedef struct { __IO uint32_t STATR, DATAR, BRR, CTLR1, CTLR2, CTLR3; } USART_TypeDef;
 typedef struct { __IO uint8_t BASE_CTRL, UDEV_CTRL; } USBFS_TypeDef;
 typedef struct { __IO uint32_t UID0, UID1, UID2; } ESG_TypeDef;
 
 extern GPIO_TypeDef emu_gpio[3];  // A, B, C; INDR of B and C carries the buttons, USB power and the charger
 extern AFIO_TypeDef emu_afio;
 extern RCC_TypeDef emu_rcc;
+extern USART_TypeDef emu_usart3;
 extern USBFS_TypeDef emu_usbfs;
 extern ESG_TypeDef emu_esig;
 #define GPIOA (&emu_gpio[0])
@@ -25,6 +27,7 @@ extern ESG_TypeDef emu_esig;
 #define GPIOC (&emu_gpio[2])
 #define AFIO (&emu_afio)
 #define RCC (&emu_rcc)
+#define USART3 (&emu_usart3)
 #define USBFS (&emu_usbfs)
 #define ESIG (&emu_esig)
 
@@ -38,6 +41,34 @@ extern ESG_TypeDef emu_esig;
 #define funDigitalRead(pin) ((int)((GpioOf(pin)->INDR >> ((pin) & 31)) & 1))
 #define funPinMode(pin, mode) ((void)(pin), (void)(mode))
 #define GPIO_CFGLR_IN_PUPD 0x8
+#define GPIO_CFGLR_IN_FLOAT 0x4
+#define GPIO_CFGLR_OUT_10Mhz_AF_PP 0x9
+#define GPIO_CFGLR_OUT_10Mhz_AF_OD 0xD
+
+// uart.c: hw.c fills these registers and calls its interrupt handler
+#define IRQ_HANDLER(name) void name(void)
+void USART3_IRQHandler(void);
+#define USART3_IRQn 1
+#define RCC_AFIOEN (1u << 0)
+#define RCC_USART3EN (1u << 18)
+#define RCC_USART3RST (1u << 18)
+#define AFIO_PCFR1_USART3_REMAP 0xC00
+#define USART_STATR_PE 0x01
+#define USART_STATR_FE 0x02
+#define USART_STATR_NE 0x04
+#define USART_STATR_ORE 0x08
+#define USART_STATR_RXNE 0x20
+#define USART_STATR_TC 0x40
+#define USART_STATR_TXE 0x80
+#define USART_CTLR1_RE 0x0004
+#define USART_CTLR1_TE 0x0008
+#define USART_CTLR1_RXNEIE 0x0020
+#define USART_CTLR1_TXEIE 0x0080
+#define USART_CTLR1_PS 0x0200
+#define USART_CTLR1_PCE 0x0400
+#define USART_CTLR1_M 0x1000
+#define USART_CTLR1_UE 0x2000
+#define USART_CTLR2_STOP_1 0x2000
 
 #define RCC_USBFS (1u << 12)
 #define RCC_IOPBEN (1u << 3)  // power.c

@@ -14,6 +14,7 @@
 #include "power.h"
 #include "store.h"
 #include "standby.h"
+#include "uart.h"
 #ifdef HH_EMU
 #include "emu.h"  // tools/emu: the app runs in an RV32 interpreter there
 #endif
@@ -131,6 +132,15 @@ static void api_factory_passed(void) {
     Persist_Flush(PERSIST_SETTLE_MS);
 }
 
+// As for api_ir_send_raw: the firmware fills the buffer between ticks
+static bool api_uart_open(uint32_t baud, uint8_t format, void* buffer, unsigned size) {
+#ifndef HH_EMU
+    uint32_t a = (uint32_t)(uintptr_t)buffer, end = (uint32_t)(uintptr_t)s_app->bss_end;
+    if (a < HH_APP_RAM_BASE || a > end || size > end - a) return false;
+#endif
+    return Uart_Open(baud, format, buffer, size);
+}
+
 static const hh_api_t s_api = {
     .version = HH_API_VERSION,
     .size = sizeof(hh_api_t),
@@ -175,6 +185,10 @@ static const hh_api_t s_api = {
     .usb_power = Power_Usb,
     .ir_loopback = infrared_set_loopback,
     .factory_passed = api_factory_passed,
+    .uart_open = api_uart_open,
+    .uart_close = Uart_Close,
+    .uart_read = Uart_Read,
+    .uart_write = Uart_Write,
 };
 _Static_assert(HH_IR_PACKET_MAX == IR_PACKET_DATA_MAX, "hhapp.h and infrared.h agree on the packet size");
 _Static_assert(IR_RAW_CARRIER_MIN == 20000 && IR_RAW_CARRIER_MAX == 60000, "hhapp.h gives the raw carrier range");
@@ -240,6 +254,7 @@ bool AppHost_Tick(uint32_t elapsed_ms, uint8_t pressed, uint8_t held) {
 void AppHost_Stop(void) {
     if (!s_app) return;
     infrared_set_loopback(false);
+    Uart_Close();          // its buffer too is in the app's RAM
     infrared_abort_raw();  // its marks and spaces are in the app's RAM
     s_app = NULL;
     LEDMatrix_Clear();

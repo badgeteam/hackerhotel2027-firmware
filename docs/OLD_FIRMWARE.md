@@ -162,9 +162,10 @@ apps, the item store and firmware updates.
 ## UART console
 
 The old firmware had a log and a console on header J3 (115200 8N1,
-[USAGE][u-uart]). This firmware has no UART: the log goes out over SWIO
-(`minichlink -T`). Issue [#10] tracks the console. Issue [#22] (DMX) also
-wants the UART's RX pin.
+[USAGE][u-uart]). In this firmware only apps use the UART (`uart_open`,
+`docs/APP_API.md`), and the log goes out over SWIO (`minichlink -T`).
+Issue [#10] tracks the console. Issue [#22] (DMX) also wants the UART's
+RX pin.
 
 | Old command | Status now | Notes |
 |---|---|---|

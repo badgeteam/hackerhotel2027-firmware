@@ -134,6 +134,7 @@ not run `make clean`.
 | `tools/browse_test/run.sh` | a tap of C outside apps steps through the name tag, the animations and the texts, and skips the apps and any animation that cannot start (a store of apps only: the name tag stays); an app keeps C; long presses, C + D, and presses from the menu do not step |
 | `tools/text_test/run.sh` | text items, from the web interface to the emulator |
 | `tools/ir_test/run.sh` | the infrared codec, and raw frames from an app on the emulator |
+| `tools/uart_test/run.sh` | the UART for apps, on the emulator with the firmware's own `uart.c`: bytes, breaks and errors in order, a full buffer, standby, and closed when the app stops |
 | `tools/four_test/run.sh` | 4 in a row: rules on the PC, and whole games on two emulators |
 | `tools/factory_test/run.sh` | the factory test on the emulator |
 | `tools/bringup_test/run.sh` | `tools/badge.py bringup` lights the LED of each designator it prints, on the emulator |

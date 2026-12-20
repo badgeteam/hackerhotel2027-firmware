@@ -20,6 +20,8 @@
 //                                        v 1 / v 0  (USB power in / out)
 //                                        c 0 / c 1 / c 2  (the battery: not
 //                                          charging / charging / not there)
+//   X <bytes, hex>  (the UART on J3 sent)  x <bytes, hex>  (the UART received)
+//                                        x break / error / lost  (or that)
 //   Q <PC3> <PB22>  (the power pins now,  q
 //     1 high, 0 low: for the tests)
 //   S 1 / S 0  (standby on / off)
@@ -58,12 +60,14 @@
 #include "infrared.h"
 #include "pattern_player.h"
 #include "standby.h"
+#include "uart.h"
 #include "vsense.h"
 #include "webusb_protocol.h"
 
 GPIO_TypeDef emu_gpio[3];
 AFIO_TypeDef emu_afio;
 RCC_TypeDef emu_rcc;
+USART_TypeDef emu_usart3 = {.STATR = USART_STATR_TC | USART_STATR_TXE};
 USBFS_TypeDef emu_usbfs;
 ESG_TypeDef emu_esig;
 
@@ -361,6 +365,31 @@ static void ir_packet_received(const uint8_t* p, int n) {
     memcpy(q->data, p + 2, p[1]);
 }
 
+// --- The UART on J3 (uart.h) -------------------------------------------------------
+
+// uart.c runs as it is, its interrupt handler too: these fill in the
+// registers and call it, as the chip does. Bytes take no time here.
+static bool uart_on(void) { return RCC->APB1PCENR & RCC_USART3EN && emu_usart3.CTLR1 & USART_CTLR1_UE; }
+
+static void uart_received(uint8_t data, uint32_t errors) {
+    if (!uart_on() || !s_leds_on) return;  // closed, or in standby
+    emu_usart3.DATAR = data;
+    emu_usart3.STATR = USART_STATR_TC | USART_STATR_RXNE | errors;
+    USART3_IRQHandler();
+    emu_usart3.STATR = USART_STATR_TC | USART_STATR_TXE;
+}
+
+static void uart_send(void) {
+    uint8_t sent[256];
+    int n = 0;
+    while (n < (int)sizeof sent && uart_on() && emu_usart3.CTLR1 & USART_CTLR1_TXEIE) {
+        emu_usart3.DATAR = 0x100;  // no byte
+        USART3_IRQHandler();
+        if (emu_usart3.DATAR != 0x100) sent[n++] = (uint8_t)emu_usart3.DATAR;
+    }
+    if (n) out_hex('X', sent, n);
+}
+
 // --- Standby and the boot ROM ----------------------------------------------------
 
 void standby(void) {
@@ -368,6 +397,7 @@ void standby(void) {
     WebUSB_Deinit();
     LEDMatrix_Deinit();
     bool ir = infrared_deinit();
+    Uart_Pause();
     out_line("S 1");
     send_frame();
     while (!any_button()) Delay_Ms(10);  // any button wakes the badge
@@ -375,6 +405,7 @@ void standby(void) {
     LEDMatrix_Init();
     WebUSB_Init();
     if (ir) infrared_init();
+    Uart_Resume();
     if (playing) PatternPlayer_Resume();
 }
 
@@ -437,6 +468,7 @@ static void map_ram(uintptr_t start, size_t size) {
 
 void Delay_Ms(uint32_t ms) {
     send_frame();
+    if (s_leds_on) uart_send();  // not in standby
     pthread_mutex_unlock(&s_lock);
     struct timespec t = {ms / 1000, (long)(ms % 1000) * 1000000L};
     nanosleep(&t, NULL);
@@ -476,6 +508,15 @@ static void* reader(void* arg) {
         } else if (line[0] == 's') {
             unsigned t, g, c, v;
             if (sscanf(line + 2, "%u %u %u %u", &t, &g, &c, &v) == 4) ir_shot_received(t, g, c, v);
+        } else if (line[0] == 'x') {
+            if (!strncmp(line + 2, "break", 5)) uart_received(0, USART_STATR_FE);
+            else if (!strncmp(line + 2, "error", 5)) uart_received(0x55, USART_STATR_PE);
+            else if (!strncmp(line + 2, "lost", 4)) uart_received(0x55, USART_STATR_ORE);
+            else {
+                uint8_t p[512];
+                int n = hex_bytes(line + 2, p, sizeof p);
+                for (int i = 0; i < n; i++) uart_received(p[i], 0);
+            }
         } else if (line[0] == 'v') {
             s_vbus = line[2] == '1';
             set_pins();

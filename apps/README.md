@@ -127,7 +127,8 @@ The firmware calls `init()` once and then `tick()` about every 5 ms.
 ## Limits
 
 - **API version.** An app does not start on firmware with an older
-  `HH_API_VERSION` than the one it was built against (9: `usb_power`,
+  `HH_API_VERSION` than the one it was built against (10: the UART, `uart_open`;
+  9: `usb_power`,
   `ir_loopback`, `factory_passed`; 8: `charging`;
   7: raw infrared, `ir_send_raw`; 6: shots, `ir_receive_shot`; 5: the infrared packets; 4: the helpers; 3: `polar`;
   2: the text calls); update the

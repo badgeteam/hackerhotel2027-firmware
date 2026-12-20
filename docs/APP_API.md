@@ -40,6 +40,7 @@ badge is older than the page.
 | 7 | `ir_send_raw` |
 | 8 | `charging` |
 | 9 | `usb_power`, `ir_loopback`, `factory_passed` |
+| 10 | `uart_open`, `uart_close`, `uart_read`, `uart_write` |
 
 | Member | Version |
 |---|---|
@@ -330,6 +331,64 @@ an app stored under that name at every power-on while the test has not
 passed, before the boot item; hold A does not open the menu over it, and
 its brightness is not kept. Once the test has passed, the firmware
 deletes it. Give your app another name.
+
+## The UART (10)
+
+Header J3 has a serial port: pin 1 is RX (PB17), pin 2 TX (PB16), pin 6
+GND. The header is not fitted, so solder one on (1 × 6, 1.27 mm).
+
+**The pins are not 5 V tolerant.** They take at most the badge's own
+supply voltage, which without USB is the battery's. Use 3.3 V levels. Do
+not connect pin 5 (VCC) to another supply.
+
+| Member | |
+|---|---|
+| `bool uart_open(uint32_t baud, uint8_t format, void *buffer, unsigned size)` | Opens it, at `HH_UART_BAUD_MIN` (733) .. `HH_UART_BAUD_MAX` (3000000) baud. What comes in goes into `buffer`, which must be the app's own data (a global), not an array on the stack, which is refused. `HH_UART_BUFFER(n)` is the size that holds at least `n` bytes and events. Opens again if it was open. False if it cannot. |
+| `void uart_close(void)` | Closes it: both pins are inputs again. When the app stops, the firmware does this. |
+| `int uart_read(uint8_t *data, unsigned max)` | More than 0: that many bytes came in. 0: nothing. Less than 0: one event, below. Never waits. |
+| `unsigned uart_write(const void *data, unsigned length)` | Queues bytes to go out, and returns how many fit: the queue holds 63. Never waits. |
+
+The format is `HH_UART_8N1`, `HH_UART_8N2`, `HH_UART_8E1` or `HH_UART_8O1`,
+and with `|`:
+
+- `HH_UART_OPEN_DRAIN`: TX only pulls the line low. Several badges can
+  share one wire, or a board with a lower voltage can listen. The line
+  needs a pull-up, to the lowest of their supplies.
+- `HH_UART_NO_TX`: receive only. TX stays an input.
+
+An event comes out of `uart_read()` at its own place between the bytes:
+
+| Event | |
+|---|---|
+| `HH_UART_BREAK` | The line was low for longer than a byte takes. DMX and LIN start a packet with it. |
+| `HH_UART_LOST` | Bytes were lost here: the buffer was full, or the badge was in standby. |
+| `HH_UART_ERROR` | A byte with a bad stop bit, bad parity or noise was dropped. Often the baud rate is wrong. |
+
+The firmware takes each byte from the chip in an interrupt, so bytes also
+come in between ticks. The buffer must hold what arrives until the next
+`uart_read()`: a tick is about 5 ms, or 58 bytes at 115200 baud. While the
+menu is open, the app gets no ticks, but the buffer still fills. The badge
+can also lose bytes while it writes its flash (`save()`).
+
+```c
+static uint8_t buffer[HH_UART_BUFFER(128)];
+
+static void init(const hh_api_t *api) {
+    hh = api;
+    hh->uart_open(115200, HH_UART_8N1, buffer, sizeof buffer);
+}
+
+static void tick(uint32_t elapsed_ms) {
+    uint8_t in[32];
+    int n;
+    while ((n = hh->uart_read(in, sizeof in)) != 0) {
+        if (n > 0) hh->uart_write(in, n);  // send it back
+    }
+}
+```
+
+`tools/emu/headless.py` has `uart()` to send bytes to the emulated badge,
+and keeps what it sent in `uart_sent`.
 
 ## Persistent data
 

@@ -3,6 +3,7 @@
 #include "ch643_ledpwm.h"
 #include "infrared.h"
 #include "pattern_player.h"
+#include "uart.h"
 #include "webusb_protocol.h"
 
 // Button EXTI lines: BTN1=PB20, BTN2=PC4, BTN3=PC5, BTN4=PB18
@@ -13,6 +14,7 @@ void standby(void) {
     WebUSB_Deinit();
     LEDMatrix_Deinit();
     bool infrared_was_on = infrared_deinit();  // IR interrupts would wake us, and parks the IR LED pin
+    Uart_Pause();
 
     RCC->APB2PCENR |= RCC_AFIOEN;
     RCC->APB1PCENR |= RCC_PWREN;
@@ -55,5 +57,6 @@ void standby(void) {
     LEDMatrix_Init();
     WebUSB_Init();
     if (infrared_was_on) infrared_init();
+    Uart_Resume();
     if (pattern_was_playing) PatternPlayer_Resume();
 }

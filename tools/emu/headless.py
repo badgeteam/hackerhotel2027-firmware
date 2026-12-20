@@ -6,7 +6,8 @@ hh27-emu talks on stdin/stdout as tools/emu/emu.py does (hw.c lists the
 lines): "u <hex>" a USB packet and "U <hex>" its reply, "b <hex>" the
 buttons held, "F <hex>" a frame, "P <hex>" / "p <hex>" an IR packet sent /
 received, "s <team> <trigger> <command> <parameter>" a banana shot received,
-"R <carrier> <us>..." a raw IR frame sent, "B" the badge goes into the boot
+"R <carrier> <us>..." a raw IR frame sent, "x <hex>" / "X <hex>" bytes
+received / sent by the UART on J3, "B" the badge goes into the boot
 ROM (and the emulator exits).
 """
 import os
@@ -72,6 +73,7 @@ class Emu:
         self.frames = 0
         self.ir_sent = []  # the IR packets it sent, as bytes (type, length, data)
         self.ir_raw = []   # the raw IR frames it sent: (carrier Hz, [us, ...])
+        self.uart_sent = b""  # what the UART on J3 sent
         self.log = []      # the firmware's log lines ("L"), apps' print() too
         self.peers = []    # emulators that receive its IR packets (link())
         self.boot_rom = None  # when it went into the boot ROM (time.time())
@@ -94,6 +96,8 @@ class Emu:
                 self.ir_sent.append(bytes.fromhex(rest))
                 for peer in self.peers:
                     peer.send("p " + rest)
+            elif kind == "X":
+                self.uart_sent += bytes.fromhex(rest)
             elif kind == "R":
                 v = list(map(int, rest.split()))
                 self.ir_raw.append((v[0], v[1:]))
@@ -121,6 +125,11 @@ class Emu:
     def shot(self, team, command, parameter=0, trigger=1):
         """A banana shot comes in (with a good CRC)"""
         self.send("s %d %d %d %d" % (team, trigger, command, parameter))
+
+    def uart(self, what):
+        """Bytes come in on the UART on J3 (at most 500 a call), or "break",
+        "error" (a byte with bad parity) or "lost" (an overrun after a byte)"""
+        self.send("x " + (what if isinstance(what, str) else what.hex()))
 
     def usb_power(self, on):
         """USB power (VBUS, PC3) in or out ("v 1" / "v 0"). While it is out,

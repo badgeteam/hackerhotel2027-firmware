@@ -23,7 +23,7 @@
 #include <stdint.h>
 
 #define HH_APP_MAGIC 0x50414848u  // "HHAP"
-#define HH_API_VERSION 9  // 2: draw_text, text_width; 3: polar; 4: the helpers; 5: IR packets; 6: shots; 7: raw IR; 8: charging; 9: USB power, IR loopback, the factory test
+#define HH_API_VERSION 10  // 2: draw_text, text_width; 3: polar; 4: the helpers; 5: IR packets; 6: shots; 7: raw IR; 8: charging; 9: USB power, IR loopback, the factory test; 10: the UART
 
 #define HH_APP_RAM_BASE 0x20002000u
 #define HH_APP_RAM_SIZE 0x3000u  // 12 KB: the image and its .bss
@@ -106,6 +106,25 @@ typedef struct {
     uint8_t parameter;  // 0 .. 15
 } hh_ir_shot_t;
 #define HH_SHOT_BYTE_OF(s) ((uint8_t)((s).team << 5 | (s).trigger << 4 | (s).parameter))
+
+// The UART on header J3 (uart_open, HH_API_VERSION 10). The format: one of
+#define HH_UART_8N1 0
+#define HH_UART_8N2 1  // two stop bits when sending; one is enough when receiving
+#define HH_UART_8E1 2  // even parity
+#define HH_UART_8O1 3  // odd parity
+// and, with |, how TX goes out: if not at all, it stays an input. Open
+// drain only pulls the line low, so several badges can share one wire, or
+// it can go to a board with another voltage. It needs a pull-up there.
+#define HH_UART_OPEN_DRAIN 0x40
+#define HH_UART_NO_TX 0x80
+#define HH_UART_BAUD_MIN 733
+#define HH_UART_BAUD_MAX 3000000
+// What uart_read() returns for an event, at its place between the bytes
+#define HH_UART_BREAK (-1)  // the line was low for longer than a byte (DMX: a new packet)
+#define HH_UART_LOST (-2)   // bytes were lost here
+#define HH_UART_ERROR (-3)  // a byte with a bad stop bit or parity, or noise, was dropped
+// The size of a buffer that holds at least n bytes and events
+#define HH_UART_BUFFER(n) (((n) / 8u + 1u) * 9u)
 
 // What the firmware offers an app. New members only ever go at the end:
 // check `version` (or `size`) before using one that came after version 1.
@@ -232,6 +251,21 @@ typedef struct {
     bool (*usb_power)(void);
     void (*ir_loopback)(bool on);
     void (*factory_passed)(void);
+
+    // The UART on header J3 (HH_API_VERSION 10): RX is pin 1 (PB17), TX
+    // pin 2 (PB16), GND pin 6. The pins take at most the badge's own
+    // supply voltage, which is the battery's without USB.
+    // open: baud HH_UART_BAUD_MIN .. _MAX, a format, and a buffer for what
+    // comes in, HH_UART_BUFFER(n) bytes of the app's own data (a global,
+    // not on the stack: that is refused). Opens again if it was open.
+    // read: > 0, that many bytes; 0, nothing came in; < 0, one HH_UART_*
+    // event. write: takes what fits in the firmware's queue of 63 bytes,
+    // and returns how many that were; it never waits. When the app stops,
+    // the firmware closes the UART.
+    bool (*uart_open)(uint32_t baud, uint8_t format, void *buffer, unsigned size);
+    void (*uart_close)(void);
+    int (*uart_read)(uint8_t *data, unsigned max);
+    unsigned (*uart_write)(const void *data, unsigned length);
 } hh_api_t;
 
 // The start of every app image, at HH_APP_RAM_BASE. HH_APP() fills it in.

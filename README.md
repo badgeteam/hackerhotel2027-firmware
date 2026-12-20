@@ -47,8 +47,8 @@ How we juggle space and usability:
 - **Shared things live in the firmware, once, so apps stay small.** The
   font is in the firmware and every app can use it, instead of every app
   bringing its own
-  ([#5](https://github.com/badgeteam/hackerhotel2027-firmware/issues/5)). The LED layout tables reach apps the same way. A UART for
-  apps is proposed in [#22](https://github.com/badgeteam/hackerhotel2027-firmware/issues/22) and [#10](https://github.com/badgeteam/hackerhotel2027-firmware/issues/10).
+  ([#5](https://github.com/badgeteam/hackerhotel2027-firmware/issues/5)). The LED layout tables reach apps the same way. So does the
+  UART on header J3, for [#22](https://github.com/badgeteam/hackerhotel2027-firmware/issues/22) (DMX) and others: `docs/APP_API.md`.
 - **Apps are native code, copied into RAM to run.** That makes them
   small: sparkle is 0.6 KB and snake 1.4 KB. So many fit in the store, and
   the old firmware's games and animations can come back as apps

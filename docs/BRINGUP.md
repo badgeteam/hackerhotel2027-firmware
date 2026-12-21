@@ -8,18 +8,23 @@ Each step tells you what to do, what you should see, and what to check
 if you do not see it.
 
 The part names, nets and values come from the KiCad files of
-badgeteam/hackerhotel2027-hardware at f6015de, "Prototype 1
-(production)": the same commit as `webui/board_data.js`. Values marked
+badgeteam/hackerhotel2027-hardware at 5b2146a (2026-12-21): the same
+commit as `webui/board_data.js`. Values marked
 **(to confirm on prototype 1)** come from the parts' data or from the
 old firmware's notes. Nobody has measured them on this board with this
 firmware yet. When you measure one, write the value here.
 
-The hardware changed after f6015de: 8b5bb00 has a different battery
-connector for J2, and d4e221e moves the battery polarity mark. Both
-boards say "Prototype 1" on the silkscreen. A board from f6015de has a
-single `+` mark near J2. A later board has a `-` and `+` mark: on that
-board, examine J2 and its polarity yourself before you trust the J2 text
-below.
+Prototype 1 is an older board, f6015de. You can recognise it by the
+letters A to D at the buttons; a later board has icons there. On
+prototype 1:
+
+- J2 is another connector, with a single `+` mark near it. A later board
+  has a `-` and a `+` mark. Pin 1 is + on both.
+- The pull-ups R25 (A), R26 (B), R29 (C), R30 (D), R34 (CHRG) and R36
+  (UART RX), 10 kΩ each, are fitted. On a later board their pads are
+  empty, and the CH643's own pull-ups do the work.
+- The IR receiver S1 is always on, with R27 (10 kΩ) as its pull-up.
+  There is no capacitor C6.
 
 The old firmware had its own bring-up document ([BRINGUP.md][old]). This
 checklist replaces it. Its console commands (`level`, `test`) do not
@@ -53,7 +58,7 @@ exist in this firmware.
 There are no test points. Measure on the pads of the parts below.
 
 The names C1 to C16 are used two times on this board. The capacitors are
-C1 to C5, C7 and C8 (there is no capacitor C6). The COM lines of the LED
+C1 to C8. The COM lines of the LED
 matrix are the nets C1 to C16. This document writes "capacitor C1" or
 "net C1".
 
@@ -79,10 +84,10 @@ Other parts in this checklist:
 
 | Part | What it does | CH643 pin |
 |---|---|---|
-| U3 XT4054K421 | Charger, 4.2 V. R35 (2 kΩ) sets 500 mA ("IBAT = (1v/2k)*1000 = 0.5A" in the schematic). Its CHRG output pulls low while it charges; R34 (10 kΩ) pulls it up to VCC. | PB22 (pin 52) |
+| U3 XT4054K421 | Charger, 4.2 V. R35 (2 kΩ) sets 500 mA ("IBAT = (1v/2k)*1000 = 0.5A" in the schematic). Its CHRG output pulls low while it charges; the CH643's own pull-up pulls it up (R34 is not fitted). | PB22 (pin 52) |
 | R37 | VBUS to GND, 100 kΩ. The CH643 reads VBUS directly. | PC3 (pin 12) |
 | J1, R31, R33, U2 | USB-C. R31 and R33 (5.1 kΩ) on CC1 and CC2 tell a USB-C charger to give 5 V. U2 (TPD4E05U06) is the ESD protection. | D− PC16 (43), D+ PC17 (44) |
-| SW1..SW4 | Buttons A, B, C, D. Pull-ups R25, R26, R29, R30 (10 kΩ) to VCC. Low when pressed. | A PB20 (50), B PC5 (20), C PC4 (19), D PB18 (38) |
+| SW1..SW4 | Buttons A, B, C, D. Pulled up by the CH643's own pull-ups (R25, R26, R29 and R30 are not fitted). Low when pressed. | A PB20 (50), B PC5 (20), C PC4 (19), D PB18 (38) |
 | D315, R32 | IR LED. Anode to VCC through R32 (200 Ω), cathode to the CH643. | PB21 (51) |
 | S1 | IR receiver (DY-IRMHF384, 38 kHz). Supply from PB23: high while the firmware runs, low in standby. Output pulled up by the CH643's own pull-up (no resistor on the board). | Output PB19 (39), supply PB23 |
 | J3 | Debug header, 1 × 6 at 1.27 mm, not fitted: 1 RX, 2 TX, 3 SWIO, 4 SWCK, 5 VCC, 6 GND | RX PB17 (37), TX PB16 (36), SWIO PC18 (45), SWCK PC19 (47) |
@@ -236,7 +241,7 @@ matters.
 3. Connect the battery to J2 with an ammeter in series, or use the USB
    power meter. Do not connect USB yet.
 4. Connect USB.
-5. Measure CHRG at R34 (the side that is not VCC), or on U3 pin 1.
+5. Measure CHRG on U3 pin 1.
 6. Leave it to charge, and measure VBAT now and then.
 
 The charge current and the LED current both come from VBUS. Together
@@ -456,8 +461,9 @@ gives, in the colour that it gives.
 **You should see:** every button does its job.
 
 **If not:** measure the button's pin (see "The board"). It must be at
-VCC when released and at 0 V when pressed. Examine the switch, and its
-pull-up: R25 (A), R26 (B), R29 (C) or R30 (D).
+VCC when released and at 0 V when pressed. Examine the switch. The
+pull-up is in the CH643, so the pin is only at VCC while the firmware
+runs.
 
 ## 11. Infrared
 
@@ -514,7 +520,9 @@ so S1 draws nothing there.
 
 **You should see:** about the CH643's standby current, near the
 datasheet's 55 µA **(to confirm on a board with S1 on PB23)**. Write the
-value in issue #14.
+value in issue #14. Each button must wake the badge: on a board without
+R25, R26, R29 and R30 only the CH643's own pull-ups hold the button pins
+in standby **(to confirm on such a board)**.
 
 **If not:**
 

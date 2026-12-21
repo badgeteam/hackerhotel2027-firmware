@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-FileCopyrightText: 2026 Renze Nicolai
+# SPDX-License-Identifier: MIT
 """The buttons outside apps, without the menu, on the emulator
 (tools/emu/headless.py). C and D (the brightness) are in
 tools/brightness_test.

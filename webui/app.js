@@ -1927,7 +1927,7 @@ document.getElementById('badge-name-btn').addEventListener('click', () =>
 	)
 );
 
-// The brightness: the menu's 6 levels (menu.c), as B and D step them. A
+// The brightness: the menu's 6 levels (menu.c), as C and D step them. A
 // brightness between two levels (tools/badge.py can set any) shows as the
 // level below it, as on the badge. The slider sends only when it settles
 // (the change event: on release, or per key), never while it is dragged.

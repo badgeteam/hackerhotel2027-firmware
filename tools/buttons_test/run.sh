@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-FileCopyrightText: 2026 Renze Nicolai
+# SPDX-License-Identifier: MIT
 # The buttons outside apps (ledmatrix.c): B the next animation or text,
 # a tap of A standby; on the emulator
 set -e

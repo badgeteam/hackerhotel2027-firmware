@@ -17,7 +17,7 @@ interface (webusb_protocol.h). Needs pyusb (pip install pyusb).
                                            (webui/apps/index.json; make -C apps webui)
   tools/badge.py name [TEXT]               show or set the owner's name
   tools/badge.py brightness [N]            show or set the brightness, 1 .. 255; the badge
-                                           keeps it (B / D step 8, 16, 32, 64, 128, 255)
+                                           keeps it (C / D step 8, 16, 32, 64, 128, 255)
   tools/badge.py irlog [--seconds N]       print the infrared marks and spaces the badge
                                            receives, frame by frame (Ctrl-C to stop)
   tools/badge.py shoot TEAM [COMMAND [PARAMETER]]

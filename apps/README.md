@@ -112,7 +112,7 @@ The firmware calls `init()` once and then `tick()` about every 5 ms.
   kept by the app's name in the store, so the same app gets it back after
   an upload. Save only when something changed: each save is a flash write.
 - **Brightness.** `set_brightness()` sets the global brightness, the same
-  one that B and D set outside an app. The badge keeps it when it is
+  one that C and D set outside an app. The badge keeps it when it is
   powered off.
 - **Charging.** `charging()` is true while the battery charges (API
   version 8). The firmware shows no charging screen: an app that wants

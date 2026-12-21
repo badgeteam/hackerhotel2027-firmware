@@ -80,7 +80,7 @@ SUBSYSTEM=="usb", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="d643", MODE="0666"
 					<button type="button" id="badge-name-btn" class="btn">Save name</button>
 				</div>
 				<p id="badge-name-status" class="meta" role="status"></p>
-				<p id="badge-brightness-hint" class="meta">B and D on the badge change the brightness. The
+				<p id="badge-brightness-hint" class="meta">C and D on the badge change the brightness. The
 					badge keeps it when it is off.</p>
 				<div id="badge-brightness-control" hidden>
 					<div class="field">
@@ -98,9 +98,11 @@ SUBSYSTEM=="usb", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="d643", MODE="0666"
 				<p id="store-status" class="meta" role="status">Connect your badge to see what is on it.</p>
 				<ul id="store-list" class="item-list" aria-labelledby="stored-h"></ul>
 				<p class="meta">&#9733; marks the item that starts at power-on. Hold any button while the
-					badge powers on to skip it. Hold A on the badge for its menu. Tap C to start the next
-					animation or text (after the last one, your name again). C skips apps: start them from
-					the menu. An app keeps C: leave it with NAME TAG in the menu, then tap C to browse.</p>
+					badge powers on to skip it. Hold A (menu) on the badge for its menu. Press B (x / back) to
+					start the next animation or text (after the last one, your name again); C and D make the
+					badge darker and brighter. That works in animation apps (heart, fire, ...) too, and B
+					steps through them; other apps keep the buttons: start them from the menu, and leave
+					one with NAME TAG in the menu, then press B to step on.</p>
 				<div class="button-row">
 					<label class="btn file-button">
 						Add from file…

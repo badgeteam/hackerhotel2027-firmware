@@ -1,7 +1,8 @@
 // The animations (apps/ripple, galaxy, heart, twinkle, life, fire, hotel)
 // and apps/fx.h on the PC (mock_hh.h): fx.h's sine, colours, gamma and
 // phase; the layout's polar table; each animation changes over time, lights
-// the grid, the outline and the arms, and takes B / D for the brightness;
+// the grid, the outline and the arms, and is an animation (HH_ANIMATION():
+// the firmware keeps the buttons, so it changes nothing on a press);
 // life starts again when it dies out or settles; hotel shows its name.
 // Each app is built into this program under a prefix (see run.sh).
 #include <math.h>
@@ -11,7 +12,8 @@
 
 #define APP(name)                                     \
     void name##_init(const hh_api_t* api);            \
-    void name##_tick(uint32_t ms);
+    void name##_tick(uint32_t ms);                    \
+    extern const int name##_animation;
 APP(ripple)
 APP(galaxy)
 APP(heart)
@@ -26,12 +28,12 @@ typedef struct {
     const char* name;
     void (*init)(const hh_api_t*);
     void (*tick)(uint32_t);
+    const int* animation;
 } anim_t;
 
+#define ANIM(name) {#name, name##_init, name##_tick, &name##_animation}
 static const anim_t ANIMS[] = {
-    {"ripple", ripple_init, ripple_tick}, {"galaxy", galaxy_init, galaxy_tick}, {"heart", heart_init, heart_tick},
-    {"twinkle", twinkle_init, twinkle_tick}, {"life", life_init, life_tick},     {"fire", fire_init, fire_tick},
-    {"hotel", hotel_init, hotel_tick},
+    ANIM(ripple), ANIM(galaxy), ANIM(heart), ANIM(twinkle), ANIM(life), ANIM(fire), ANIM(hotel),
 };
 
 static void run(const anim_t* a, uint32_t ms, uint8_t pressed) {
@@ -99,7 +101,7 @@ int main(void) {
         CHECK(d <= 4, "arm %d's tip is at angle %d (want about %d)", a, ang, want);
     }
 
-    // Each animation: it changes, it lights the grid, outline and arms; B / D set the brightness
+    // Each animation: it changes, it lights the grid, outline and arms; it is an animation
     for (unsigned k = 0; k < sizeof ANIMS / sizeof *ANIMS; k++) {
         const anim_t* a = &ANIMS[k];
         mock_ms = 0;
@@ -117,13 +119,12 @@ int main(void) {
         }
         CHECK(changes > 100, "%s moves (%d of 300 frames change)", a->name, changes);
         CHECK(grid >= 20 && edge >= 10 && rgb >= 5, "%s lights the grid (%d), the outline (%d) and the arms (%d)", a->name, grid, edge, rgb);
-        brightness_now = 255;
-        run(a, 10, HH_BTN_D);
-        CHECK(brightness_now == 128, "%s: D dims (%d)", a->name, brightness_now);
-        for (int i = 0; i < 9; i++) run(a, 10, HH_BTN_D);
-        CHECK(brightness_now == 8, "%s: down to the lowest level (%d)", a->name, brightness_now);
+        CHECK(*a->animation, "%s is declared with HH_ANIMATION(): the firmware keeps the buttons", a->name);
+        brightness_now = 64;
         run(a, 10, HH_BTN_B);
-        CHECK(brightness_now == 16, "%s: B brightens (%d)", a->name, brightness_now);
+        run(a, 10, HH_BTN_C);
+        run(a, 10, HH_BTN_D);
+        CHECK(brightness_now == 64, "%s leaves the brightness to the firmware (%d)", a->name, brightness_now);
     }
 
     // Life: a board that died out starts again

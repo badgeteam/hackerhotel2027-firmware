@@ -1,8 +1,8 @@
 // Life: Conway's Game of Life on the grid, 5 generations a second. Cells
 // that are born flash, those that die fade out; the arms shift colour with
 // the population and flash with the births. A board that dies out or
-// settles into a still life or a blinker starts again. B / D: brighter /
-// dimmer. As in the previous firmware.
+// settles into a still life or a blinker starts again. As in the previous
+// firmware.
 #include "hhapp.h"
 #include "fx.h"
 
@@ -61,7 +61,6 @@ static void step(void) {
 }
 
 static void tick(uint32_t elapsed_ms) {
-    fx_brightness_keys(hh, hh->pressed());
     gen_ms += elapsed_ms;
     if (gen_ms >= GEN_MS) {
         gen_ms -= GEN_MS;
@@ -91,4 +90,4 @@ static void init(const hh_api_t* api) {
     seed();
 }
 
-HH_APP(init, tick);
+HH_ANIMATION(init, tick);

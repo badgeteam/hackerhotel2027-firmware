@@ -54,8 +54,8 @@ notes.
 | Hold ◀ + ▶ for 3 s: reboot into the USB boot ROM, after an arrow runs down the grid for a second ([USAGE][u-always]) | done: [#77] | Hold C + D for 3 s: on the name tag, in the menu, in an app and in the factory test. The same arrow, then the boot ROM. UPDATE in the menu ([#34]) and the web interface's firmware update ([#33]) also reach it. |
 | The same chord, held while USB is plugged in ([BRINGUP][bringup], steps 3 and 10) | done: [#77] | C + D held at power-on first make the safe start (the badge skips the boot item, [#1]). After 3 s the arrow runs and the boot ROM starts. |
 | Hold A + B for 3 s: the bring-up test ([USAGE][u-bringup]) | partly: [#59] | The same two switches now only leave the factory test. See [Bring-up test](#bring-up-test). |
-| Tap A on the name tag or an animation: brightness ([USAGE][u-nametag]) | replaced | Outside apps, a tap of A puts the badge to sleep. The brightness is only in the menu (BRIGHTNESS). |
-| ◀ / ▶ on the name tag or an animation: previous / next screen ([USAGE][u-nametag]) | done: `ledmatrix.c` | A tap of D shows the next, a tap of C the previous: the name tag, then every animation and text in store order, then the name tag again. Apps are skipped: an app keeps C and D, so browsing into one would end the browsing. The old animations are apps now, and the recommended set holds only apps, so on a new badge C and D have nothing to browse until people store their own animations or texts. C + D is a chord. NAME TAG in the menu leaves an app, and the next tap of D starts the first animation or text. |
+| Tap A on the name tag or an animation: brightness ([USAGE][u-nametag]) | replaced | Outside apps, a tap of A (menu) puts the badge to sleep, and C (left / less) / D (right / more) step the brightness a level down / up, as BRIGHTNESS in the menu does. |
+| ◀ / ▶ on the name tag or an animation: previous / next screen ([USAGE][u-nametag]) | changed: `ledmatrix.c` | B (x / back) shows the next: the name tag, then every animation, text and animation app (`HH_ANIMATION()`) in store order, then the name tag again. There is no previous: ◀ / ▶ (C / D) are the brightness. The old animations are animation apps now, and the recommended set has four of them, so B has something to step to on a new badge. Other apps are skipped: they keep B, so stepping into one would end the stepping. NAME TAG in the menu leaves such an app, and the next press of B starts the first in the ring. |
 
 ## Menu and settings
 
@@ -86,7 +86,7 @@ library.
 
 | Old feature | Status now | Notes |
 |---|---|---|
-| Ripple, galaxy, heartbeat, life, fire, twinkle ([`src/anim.rs`][anim]) | done: [#49] | `apps/ripple`, `galaxy`, `heart`, `life`, `fire`, `twinkle`. B / D change the brightness. |
+| Ripple, galaxy, heartbeat, life, fire, twinkle ([`src/anim.rs`][anim]) | done: [#49] | `apps/ripple`, `galaxy`, `heart`, `life`, `fire`, `twinkle`. They are animation apps (`HH_ANIMATION()`): the buttons work as on a stored animation, so C / D change the brightness and B starts the next. |
 | The charging animation | tracked: [#9] | See [Sponsor reel, charging and standby](#sponsor-reel-charging-and-standby). |
 
 ## Games
@@ -311,17 +311,16 @@ decision first: is it worth the flash, and is it worth the work?
    (`webusb_protocol.h`), in the web interface and in `tools/badge.py`,
    as the old setup page and `level N` had it.
 2. **Brightness on the badge.** Done: a new badge starts at 12.5 %, as
-   the old firmware did, and BRIGHTNESS shows the level on the grid, as
-   B / D outside apps do for a second (`menu.c`, `ledmatrix.c`).
-3. **Browse without the menu.** Partly done: a tap of C outside apps
-   starts the next animation or text, as ◀ / ▶ did. But the old
-   animations are apps now, and the recommended set holds only apps, so
-   on a new badge C has nothing to browse. C skips apps: an app keeps
-   C, so a tap that started one would end the browsing (the NAMETAG app
-   that the recommended set starts at power-on looks like the name tag,
-   so it would look as if C stopped working). Apps start from the menu.
-   NAME TAG in the menu leaves an app, and the next tap of C starts the
-   first animation or text.
+   the old firmware did, and BRIGHTNESS shows the level on the grid.
+   Outside apps C / D step it down / up a level (`menu.c`, `ledmatrix.c`).
+3. **Browse without the menu.** Partly done: B starts the next
+   animation, text or animation app (`HH_ANIMATION()`), as ▶ did; there
+   is no previous. The recommended set has four animation apps, so a new
+   badge has something to step to. B skips the other apps: they keep B,
+   so a press that started one would end the stepping. That includes the
+   NAMETAG app, which the recommended set starts at power-on and which
+   looks like the name tag: there, pick NAME TAG in the menu first, and
+   the next press of B starts the first in the ring.
 4. **A boot ROM chord.** Done ([#77]): C + D for 3 s reboots into the boot ROM
    (`ledmatrix.c`), so a badge with a broken menu can still be flashed
    over USB.

@@ -163,7 +163,7 @@ static void circle(uint8_t a, int r, int* x, int* y) {
     *y = (sin8(a) - 128) * r / 128;
 }
 
-// One brightness level up (dir 1) or down (-1), as the firmware's B / D
+// One brightness level up (dir 1) or down (-1), as the firmware's D / C
 // outside apps; the outline shows it
 static void brighter(int dir) {
     hh->step_brightness(dir);

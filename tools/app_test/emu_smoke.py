@@ -2,7 +2,10 @@
 """Every app in the emulator's RISC-V interpreter (tools/emu): stored on a
 fresh badge, it must start, draw, take 4 s of random button taps (B, C, D,
 and short taps of A) and still run, with no fault in the log ("[emu]": a
-bad pointer, a jump outside the app, a tick() that does not return).
+bad pointer, a jump outside the app, a tick() that does not return). An
+animation app (HH_ANIMATION(), flag 1 in its header) gets taps of C and D
+only: the firmware keeps its buttons, and there a tap of A sleeps and B
+starts the next item.
 The apps run 8 at a time: each one mostly waits.
 
   python3 tools/app_test/emu_smoke.py EMU APP.hhapp...
@@ -11,6 +14,7 @@ import os
 import queue
 from concurrent.futures import ThreadPoolExecutor
 import random
+import struct
 import subprocess
 import sys
 import tempfile
@@ -23,6 +27,8 @@ MODE_APP = 3
 def smoke(emu, path):
     data = open(path, "rb").read()
     name = os.path.splitext(os.path.basename(path))[0].upper()
+    animation = struct.unpack_from("<H", data, 6)[0] & 1  # hh_app_header_t.flags
+    keys = [2, 8, 0] if animation else [1, 2, 4, 8, 0]  # C, D (and none); A, B too
     with tempfile.TemporaryDirectory() as tmp:
         p = subprocess.Popen([emu, os.path.join(tmp, "flash.bin")], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              text=True, bufsize=1)
@@ -56,7 +62,7 @@ def smoke(emu, path):
             rnd = random.Random(name)
             end = time.time() + 4
             while time.time() < end and ok:
-                send("b %x" % rnd.choice([1, 2, 4, 8, 0]))  # A taps are short: no menu
+                send("b %x" % rnd.choice(keys))  # A taps are short: no menu
                 time.sleep(rnd.uniform(0.03, 0.12))
                 send("b 0")
                 time.sleep(rnd.uniform(0.03, 0.2))

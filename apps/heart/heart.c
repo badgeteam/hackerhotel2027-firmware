@@ -1,6 +1,5 @@
 // Heartbeat: a double beat every 2.2 s, travelling out from the centre at
-// 120 mm/s; the arms glow red with it. B / D: brighter / dimmer. As in the
-// previous firmware.
+// 120 mm/s; the arms glow red with it. As in the previous firmware.
 #include "hhapp.h"
 #include "fx.h"
 
@@ -19,7 +18,6 @@ static uint8_t beat(uint32_t ms, uint8_t r) {
 
 static void tick(uint32_t elapsed_ms) {
     (void)elapsed_ms;
-    fx_brightness_keys(hh, hh->pressed());
     uint32_t ms = hh->millis();
     for (int i = 0; i < FX_MONO_COUNT; i++) {
         uint16_t s = fx_mono(hh, i);
@@ -34,4 +32,4 @@ static void tick(uint32_t elapsed_ms) {
 
 static void init(const hh_api_t* api) { hh = api; }
 
-HH_APP(init, tick);
+HH_ANIMATION(init, tick);

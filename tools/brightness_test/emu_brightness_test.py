@@ -2,9 +2,12 @@
 """The brightness on the emulator (tools/emu/headless.py): a badge that
 never saved a brightness starts at 32 of 255; the USB command BRIGHTNESS
 (0x32) sets 1 .. 255, refuses 0, and the badge keeps the value over a
-power cycle. Outside apps, B and D leave the brightness alone (only the
-menu's BRIGHTNESS changes it, and shows the level as dots). In an app, B
-is the app's.
+power cycle. Outside apps (the name tag, a text or an animation, the
+host's drawing), a press of C (left, less) makes it one level darker and
+D (right, more) one level brighter; B (the next animation or text,
+tools/buttons_test) leaves it, and no level shows. The
+menu's BRIGHTNESS changes it too, and shows the level as dots. In an app,
+B, C and D are the app's.
 
   python3 tools/brightness_test/emu_brightness_test.py
 """
@@ -21,7 +24,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from headless import *  # noqa: E402,F403
 
 BRIGHTNESS, CLEAR, FRAME_CHUNK, FRAME_COMMIT, STOP = 0x32, 0x05, 0x02, 0x03, 0x26
-MODE_CUSTOM, MODE_APP, MODE_NAMETAG = 1, 3, 4
+MODE_CUSTOM, MODE_ITEM, MODE_APP, MODE_NAMETAG = 1, 2, 3, 4
 TYPE_APP = 2
 LEVELS = [8, 16, 32, 64, 128, 255]  # menu.c
 LEVEL_Y = 13                        # menu.h MENU_LEVEL_Y
@@ -133,26 +136,79 @@ def run_kept(e):
     e.wait_frames()
     check(brightness(e) == 100, "after a power cycle the brightness is still 100")
 
-    # On the name tag, B and D are no brightness keys: it stays, no dots
+    # On the name tag, C and D step the brightness down and up a level
+    # (LEVELS), on the press; B leaves it
     check(level_shown(e.wait_frames()) is None, "the name tag shows no level")
     e.press(BTN_B)
     check(brightness(e) == 100, "B on the name tag: still 100")
+    e.buttons(BTN_C)
+    time.sleep(0.1)
+    check(brightness(e) == 64, "C down on the name tag: 64, the level below 100, before the release")
+    time.sleep(0.6)
+    e.buttons(0)
+    time.sleep(0.1)
+    check(brightness(e) == 64, "C held for 0.7 s: one level, no more")
+    e.press(BTN_C)
+    check(brightness(e) == 32, "C again: 32")
     e.press(BTN_D)
-    check(brightness(e) == 100, "D on the name tag: still 100")
+    check(brightness(e) == 64, "D: 64")
+    for _ in range(3):
+        e.press(BTN_D)
+    check(brightness(e) == 255, "D three times more: 255")
+    e.press(BTN_D)
+    check(brightness(e) == 255, "D at the top: still 255")
+    for _ in range(6):
+        e.press(BTN_C)
+    check(brightness(e) == 8, "C six times: 8")
+    e.press(BTN_C)
+    check(brightness(e) == 8, "C at the bottom: still 8")
     seen = []
+    e.buttons(BTN_D)
     end = time.time() + 0.4
     while time.time() < end:
         seen.append(level_shown(e.frame[1:]))
         time.sleep(0.02)
-    check(all(v is None for v in seen), "and no level shows")
+    e.buttons(0)
+    time.sleep(0.1)
+    check(all(v is None for v in seen), "and no level shows on the grid")
+    check(brightness(e) == 16, "that D: 16")
 
-    # Nor over what the host drew: its frame stays as it was
+    # C + D is the boot ROM chord: the press that joins it is no step
+    e.buttons(BTN_C)
+    time.sleep(0.1)
+    e.buttons(BTN_C | BTN_D)
+    time.sleep(0.2)
+    e.buttons(0)
+    time.sleep(0.1)
+    check(brightness(e) == 8, "C, then D while C is down: only C's step, 8")
+    e.buttons(BTN_D)
+    time.sleep(0.1)
+    e.buttons(BTN_D | BTN_C)
+    time.sleep(0.2)
+    e.buttons(0)
+    time.sleep(0.1)
+    check(brightness(e) == 16, "D, then C while D is down: only D's step, 16")
+
+    # On a text: the same
+    check(e.store(TYPE_TEXT, "ONE", b"HHT1" + bytes([10, 1, 0, 0]) + b"ONE")[2] == 0, "store the text ONE")
+    e.usb(ITEM_RUN, 0, 0)
+    time.sleep(0.15)
+    check(e.usb(QUERY)[0] == MODE_ITEM, "ONE plays")
+    e.press(BTN_D)
+    check(brightness(e) == 32 and e.usb(QUERY)[0] == MODE_ITEM, "D while ONE plays: 32, and ONE still plays")
+    e.press(BTN_C)
+    check(brightness(e) == 16 and e.usb(QUERY)[0] == MODE_ITEM, "C while ONE plays: 16, and ONE still plays")
+    e.usb(ITEM_DELETE, 0)
+    e.usb(STOP)
+
+    # And over what the host drew: its frame stays as it was
+    e.usb(BRIGHTNESS, 100)
     full_frame(e)
     time.sleep(0.2)
     check(all(v == 200 for v in e.wait_frames()), "the host's frame: every LED 200")
-    e.press(BTN_B)
+    e.press(BTN_C)
     time.sleep(0.1)
-    check(brightness(e) == 100 and all(v == 200 for v in e.wait_frames()), "B over it: still 100, the frame unchanged")
+    check(brightness(e) == 64 and all(v == 200 for v in e.wait_frames()), "C over it: 64, the frame unchanged")
     check(e.usb(QUERY)[0] == MODE_CUSTOM, "still the host's custom mode")
     e.usb(STOP)
 
@@ -165,6 +221,7 @@ def run_kept(e):
     for _ in range(2):
         e.press(BTN_D)
     check(level_shown(e.wait_frames()) == 1, "the menu's BRIGHTNESS shows the level (16: 2 dots)")
+    check(brightness(e) == 16, "in the menu, D steps the entries, not the brightness: 16")
     e.press(BTN_A)
     check(brightness(e) == 32 and level_shown(e.wait_frames()) == 2, "tap A: 32, 3 dots")
     e.press(BTN_C)  # EDIT NAME: no dots
@@ -175,18 +232,24 @@ def run_kept(e):
     time.sleep(0.3)
     check(level_shown(e.wait_frames()) is None, "the menu closed: no dots on the name tag")
 
-    # In an app, B is the app's: the firmware draws no level over it
+    # In an app, B, C and D are the app's: the firmware leaves the
+    # brightness, and draws no level over it
     app = open(os.path.join(ROOT, "apps", "build", "snake.hhapp"), "rb").read()
     r = e.store(TYPE_APP, "SNAKE", app)
     check(r[2] == 0 and r[0] == MODE_APP, "the snake app runs")
     time.sleep(0.3)
-    e.press(BTN_B)
+    level = brightness(e)
     seen = []
-    end = time.time() + 0.6
-    while time.time() < end:
-        seen.append(level_shown(e.frame[1:]))
-        time.sleep(0.02)
-    check(all(v is None for v in seen), "B in the app shows no level")
+    for key in (BTN_B, BTN_C, BTN_D):
+        e.buttons(key)
+        end = time.time() + 0.2
+        while time.time() < end:
+            seen.append(level_shown(e.frame[1:]))
+            time.sleep(0.02)
+        e.buttons(0)
+        time.sleep(0.1)
+    check(all(v is None for v in seen), "B, C and D in the app show no level")
+    check(brightness(e) == level and e.usb(QUERY)[0] == MODE_APP, "and leave the brightness: the app still runs")
 
 
 def main():

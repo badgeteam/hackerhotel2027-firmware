@@ -1,6 +1,6 @@
 // Twinkle: every LED of the grid and the outline sparkles at a speed and
 // time of its own, and a comet runs up each arm every 3 s, the arms one
-// after the other. B / D: brighter / dimmer. As in the previous firmware.
+// after the other. As in the previous firmware.
 #include "hhapp.h"
 #include "fx.h"
 
@@ -8,7 +8,6 @@ static const hh_api_t* hh;
 
 static void tick(uint32_t elapsed_ms) {
     (void)elapsed_ms;
-    fx_brightness_keys(hh, hh->pressed());
     uint32_t ms = hh->millis();
     hh->clear();
     for (int i = 0; i < FX_MONO_COUNT; i++) {
@@ -28,4 +27,4 @@ static void tick(uint32_t elapsed_ms) {
 
 static void init(const hh_api_t* api) { hh = api; }
 
-HH_APP(init, tick);
+HH_ANIMATION(init, tick);

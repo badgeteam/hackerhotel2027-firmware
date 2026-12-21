@@ -2,10 +2,11 @@
 """Hold C + D for 3 s: the badge shows an arrow running down the grid for a
 second, then goes into the USB boot ROM (ledmatrix.c), on the emulator
 (tools/emu/headless.py). It works on the name tag, in the menu, in an app
-and in the factory test. C + D held for 2 s, and C or D alone, do nothing.
+and in the factory test. C + D held for 2 s, and C or D alone, do not.
 The chord does not change the brightness, also when D goes down first
-(outside apps D is no brightness key). From the factory test it keeps the
-badge's own brightness, not the test's full brightness.
+(outside apps D alone is one level brighter: the boot ROM keeps the
+brightness from before it). From the factory test it keeps the badge's
+own brightness, not the test's full brightness.
 
   python3 tools/usb_test/emu_boot_chord_test.py <factory.hhapp>
 
@@ -87,10 +88,10 @@ def goes_to_boot_rom(e, where, flash, d_first=False, kept=None):
     it is stopped first, so the check reads the kept brightness, not the
     test's own."""
     before = brightness(e)
-    if d_first:  # D first, then C: that press of D changes nothing
+    if d_first:  # D first, then C: that press of D is one level brighter, the chord puts it back
         e.buttons(BTN_D)
         time.sleep(0.3)
-        check(brightness(e) == before, "%s: D first, alone, leaves the brightness" % where)
+        check(brightness(e) > before, "%s: D first, alone, is one level brighter" % where)
     frames, after = hold_chord(e, 6)
     check(after is not None and 3.8 < after < 5, "%s: C + D held 3 s, the boot ROM after the arrow (%s s)" %
           (where, "%.2f" % after if after else "never"))

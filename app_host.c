@@ -185,7 +185,8 @@ static bool in_image(uint32_t addr, uint32_t load_end) {
 
 bool AppHost_Check(const hh_app_header_t* h, uint32_t length) {
     uint32_t load_end = (uint32_t)(uintptr_t)h->load_end, bss_end = (uint32_t)(uintptr_t)h->bss_end;
-    return h->magic == HH_APP_MAGIC && h->api >= 1 && h->api <= HH_API_VERSION && h->flags == 0 &&
+    return h->magic == HH_APP_MAGIC && h->api >= 1 && h->api <= HH_API_VERSION &&
+           !(h->flags & ~HH_APP_ANIMATION) && (!h->flags || h->api >= 10) &&
            load_end >= HH_APP_RAM_BASE + sizeof(hh_app_header_t) && load_end - HH_APP_RAM_BASE <= length &&
            bss_end >= load_end && bss_end <= HH_APP_RAM_BASE + HH_APP_RAM_SIZE &&
            in_image((uint32_t)(uintptr_t)h->init, load_end) && in_image((uint32_t)(uintptr_t)h->tick, load_end);
@@ -246,3 +247,5 @@ void AppHost_Stop(void) {
 }
 
 bool AppHost_Running(void) { return s_app != NULL; }
+
+bool AppHost_IsAnimation(const uint8_t* image) { return ((const hh_app_header_t*)image)->flags & HH_APP_ANIMATION; }

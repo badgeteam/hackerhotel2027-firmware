@@ -1,6 +1,5 @@
-// Ripple: rings run out from the centre, one every 1.5 s, 11 mm apart;
-// the arms ripple in colour with them. B / D: brighter / dimmer. As in the
-// previous firmware.
+// Ripple: rings run out from the centre, one every 1.5 s, 11 mm apart; the
+// arms ripple in colour with them. As in the previous firmware.
 #include "hhapp.h"
 #include "fx.h"
 
@@ -8,7 +7,6 @@ static const hh_api_t* hh;
 
 static void tick(uint32_t elapsed_ms) {
     (void)elapsed_ms;
-    fx_brightness_keys(hh, hh->pressed());
     uint8_t w = fx_phase(hh->millis(), 171);
     for (int i = 0; i < FX_MONO_COUNT; i++) {
         uint16_t s = fx_mono(hh, i);
@@ -23,4 +21,4 @@ static void tick(uint32_t elapsed_ms) {
 
 static void init(const hh_api_t* api) { hh = api; }
 
-HH_APP(init, tick);
+HH_ANIMATION(init, tick);

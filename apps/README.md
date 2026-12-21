@@ -63,9 +63,13 @@ The firmware calls `init()` once and then `tick()` about every 5 ms.
 - **Positions.** `polar[slot]` gives each LED's place: distance from the
   grid's centre in 1/4 mm, and angle in 1/256 turn, clockwise from the top
   (API version 3). The animations (ripple, galaxy, ...) use it for round
-  effects. `fx.h` has their helpers: `fx_set()` (which takes linear light,
-  as the previous firmware's animations did), and B / D for the
-  brightness.
+  effects. `fx.h` has their helpers, such as `fx_set()` (which takes
+  linear light, as the previous firmware's animations did).
+- **Animations.** An app that only shows something (heart, fire, ripple,
+  ...) is declared with `HH_ANIMATION(init, tick)` instead of `HH_APP()`
+  (API version 10). The firmware then keeps its buttons, as for a stored
+  animation: a tap of A sleeps, B starts the next animation, C / D make
+  the LEDs darker / brighter. See [docs/APP_API.md](../docs/APP_API.md).
 - **Helpers.** From API version 4 the firmware has what many apps need:
   `set_rgb()`, `sin8()`, `hsv()`, `isqrt()`, `atan8()`, `draw_number()`,
   `step_brightness()` and `set_linear()`. Use them rather than a copy in
@@ -108,7 +112,7 @@ The firmware calls `init()` once and then `tick()` about every 5 ms.
   kept by the app's name in the store, so the same app gets it back after
   an upload. Save only when something changed: each save is a flash write.
 - **Brightness.** `set_brightness()` sets the global brightness, the same
-  one that B and D set outside an app. The badge keeps it when it is
+  one that C and D set outside an app. The badge keeps it when it is
   powered off.
 - **Charging.** `charging()` is true while the battery charges (API
   version 8). The firmware shows no charging screen: an app that wants
@@ -127,7 +131,8 @@ The firmware calls `init()` once and then `tick()` about every 5 ms.
 ## Limits
 
 - **API version.** An app does not start on firmware with an older
-  `HH_API_VERSION` than the one it was built against (9: `usb_power`,
+  `HH_API_VERSION` than the one it was built against (10:
+  `HH_ANIMATION()`; 9: `usb_power`,
   `ir_loopback`, `factory_passed`; 8: `charging`;
   7: raw infrared, `ir_send_raw`; 6: shots, `ir_receive_shot`; 5: the infrared packets; 4: the helpers; 3: `polar`;
   2: the text calls); update the

@@ -72,8 +72,9 @@ How we juggle space and usability:
 
 ## Buttons
 
-The letters are the ones on the silkscreen: A top left, B top right,
-C bottom left, D bottom right.
+Seen from the front: A top left, B top right, C bottom left, D bottom
+right. Prototype 1 has these letters on the back. Later boards have icons
+there: a dot (A), a cross (B), and arrows that point outwards (C and D).
 
 | Button | |
 |---|---|

@@ -3,6 +3,10 @@
 
 #define CHRG_PIN 22  // PB22
 #define VBUS_PIN 3   // PC3: a floating input, as it comes out of reset (100k to GND on the board)
+// PB16, PB17: the UART pins on header J3. Nothing on the board holds them, so
+// pull them up while no UART is open: a floating input draws current
+#define UART_TX_PIN 16
+#define UART_RX_PIN 17
 #define CHRG_STEADY_MS 500  // CHRG must keep its level this long (it toggles with no battery)
 
 void Power_Init(void) {
@@ -10,6 +14,9 @@ void Power_Init(void) {
     // PB22: input with pull-up (CFGXR nibble 6 = 0b1000, the pull-up chosen by OUTDR = 1)
     GPIOB->CFGXR = (GPIOB->CFGXR & ~(0xFu << ((CHRG_PIN - 16) * 4))) | (0x8u << ((CHRG_PIN - 16) * 4));
     GPIOB->BSXR = 1u << (CHRG_PIN - 16);
+    // The same for PB16 and PB17 (CFGXR nibbles 0 and 1)
+    GPIOB->CFGXR = (GPIOB->CFGXR & ~0xFFu) | 0x88u;
+    GPIOB->BSXR = 1u << (UART_TX_PIN - 16) | 1u << (UART_RX_PIN - 16);
     // PC3: floating input (CFGLR nibble 3 = 0b0100)
     GPIOC->CFGLR = (GPIOC->CFGLR & ~(0xFu << (VBUS_PIN * 4))) | (0x4u << (VBUS_PIN * 4));
 }

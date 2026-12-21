@@ -4,8 +4,9 @@
 #include "ir_codec.h"
 
 #define IR_TX_PIN 21  // PB21: IR LED cathode (anode to VCC via R32), low = LED on
-#define IR_RX_PIN 19  // PB19: IR receiver output (10k pull-up R27), low = carrier present
+#define IR_RX_PIN 19  // PB19: IR receiver output (on-chip pull-up), low = carrier present
 #define IR_RX_LINE (1u << IR_RX_PIN)
+#define IR_PWR_PIN 23  // PB23: IR receiver supply, high = receiver on
 
 // Carrier: TIM2 CH1 PWM on PB21 (TIM2_RM = 001, CH1/PB21; CH643RM 8.3.2.1),
 // at the frame's carrier_hz (IR_CARRIER_HZ, or a raw frame's own), on for
@@ -316,8 +317,12 @@ void infrared_init(void) {
     pb_set_mode(IR_TX_PIN, GPIO_CFGLR_OUT_10Mhz_AF_PP);
     NVIC_EnableIRQ(TIM2_IRQn);
 
-    // RX: both edges of the receiver output on EXTI line 19
-    pb_set_mode(IR_RX_PIN, GPIO_CFGLR_IN_FLOAT);  // external pull-up
+    // RX: power the receiver from PB23, pull its output up on-chip (the
+    // board has no pull-up), then both edges of it on EXTI line 19
+    GPIOB->BSXR = 1u << (IR_PWR_PIN - 16);
+    pb_set_mode(IR_PWR_PIN, GPIO_CFGLR_OUT_2Mhz_PP);
+    GPIOB->BSXR = 1u << (IR_RX_PIN - 16);  // OUTDR = 1: pull-up
+    pb_set_mode(IR_RX_PIN, GPIO_CFGLR_IN_PUPD);
     AFIO->EXTICR2 = (AFIO->EXTICR2 & ~AFIO_EXTICR2_EXTI19) | AFIO_EXTICR2_EXTI19_PB;
     IrRx_Reset(&s_rx);
     s_rx_last_edge = SysTick->CNTL;
@@ -351,6 +356,12 @@ bool infrared_deinit(void) {
     GPIOB->BSXR = 1u << (IR_TX_PIN - 16);
     pb_set_mode(IR_TX_PIN, GPIO_CFGLR_OUT_2Mhz_PP);
     RCC->APB1PCENR &= ~RCC_TIM2EN;
+
+    // Receiver off: PB23 low. Its output floats: the pull-up would feed
+    // current into the unpowered receiver.
+    GPIOB->BCR = 1u << IR_PWR_PIN;
+    pb_set_mode(IR_PWR_PIN, GPIO_CFGLR_OUT_2Mhz_PP);
+    pb_set_mode(IR_RX_PIN, GPIO_CFGLR_IN_FLOAT);
 
     return was_initialized;
 }

@@ -21,7 +21,7 @@ typedef struct {
     uint32_t crc;    // CRC-32 of everything after this field
     uint8_t boot_item;
     uint8_t brightness;  // 0: never saved (records before it had 0 here)
-    uint8_t keys;  // MENU_KEYS_* (menu.h); 0 in records from before it
+    uint8_t reserved1;  // was the menu's BUTTONS setting: ignored, may hold 0 or 1
     uint8_t factory;  // FACTORY_PASSED once the factory test passed (apps/factory); 0 in records from before it
     char name[PERSIST_NAME_LEN];  // NUL-padded
     uint8_t reserved2[16];
@@ -97,10 +97,6 @@ void Persist_SetBootItem(uint8_t index) { set_byte(&s_rec.boot_item, index); }
 uint8_t Persist_Brightness(void) { return s_rec.brightness; }
 
 void Persist_SetBrightness(uint8_t brightness) { set_byte(&s_rec.brightness, brightness); }
-
-uint8_t Persist_Keys(void) { return s_rec.keys; }
-
-void Persist_SetKeys(uint8_t keys) { set_byte(&s_rec.keys, keys); }
 
 bool Persist_FactoryPassed(void) { return s_rec.factory == FACTORY_PASSED; }
 

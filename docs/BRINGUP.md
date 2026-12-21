@@ -84,7 +84,7 @@ Other parts in this checklist:
 | J1, R31, R33, U2 | USB-C. R31 and R33 (5.1 kΩ) on CC1 and CC2 tell a USB-C charger to give 5 V. U2 (TPD4E05U06) is the ESD protection. | D− PC16 (43), D+ PC17 (44) |
 | SW1..SW4 | Buttons A, B, C, D. Pull-ups R25, R26, R29, R30 (10 kΩ) to VCC. Low when pressed. | A PB20 (50), B PC5 (20), C PC4 (19), D PB18 (38) |
 | D315, R32 | IR LED. Anode to VCC through R32 (200 Ω), cathode to the CH643. | PB21 (51) |
-| S1, R28, R27 | IR receiver (DY-IRMHF384, 38 kHz). Supply from VCC through R28 (47 Ω), always on: nothing switches it off. Output pulled up by R27 (10 kΩ). | PB19 (39) |
+| S1 | IR receiver (DY-IRMHF384, 38 kHz). Supply from PB23: high while the firmware runs, low in standby. Output pulled up by the CH643's own pull-up (no resistor on the board). | Output PB19 (39), supply PB23 |
 | J3 | Debug header, 1 × 6 at 1.27 mm, not fitted: 1 RX, 2 TX, 3 SWIO, 4 SWCK, 5 VCC, 6 GND | RX PB17 (37), TX PB16 (36), SWIO PC18 (45), SWCK PC19 (47) |
 
 **J3 pin 5 is VCC, not 3.3 V.** On USB it is about 4.7 V. Do not
@@ -448,8 +448,10 @@ gives, in the colour that it gives.
 1. Make sure that the factory test's KEY step passed (step 8).
 2. Hold **A**. The menu opens. Press **C** and **D**: the entry changes.
    Hold **A** again to close it.
-3. Outside an app, press **B** and **D**: the badge gets brighter and
-   dimmer.
+3. Store an animation or a text, then outside an app tap **D** and
+   **C**: the badge steps to the next and the previous one.
+4. Outside an app, tap **A**: the badge goes dark (standby). Press **B**:
+   it wakes up.
 
 **You should see:** every button does its job.
 
@@ -485,8 +487,8 @@ pull-up: R25 (A), R26 (B), R29 (C) or R30 (D).
 
 **If not:**
 
-- Nothing received: examine the orientation of S1, R28 (supply), R27
-  (pull-up). PB19 must be high (VCC) when no IR arrives.
+- Nothing received: examine the orientation of S1. PB23 (its supply)
+  must be high, and PB19 high (VCC) when no IR arrives.
 - D315 does not flash: examine its orientation and R32. PB21 sinks the
   current: about 12 mA on the battery and 17 mA on USB, with 200 Ω
   **(an estimate, to confirm on prototype 1)**.
@@ -497,10 +499,11 @@ This is issue #14. The CH643 datasheet gives 55 µA typical for the chip
 in standby, with the watchdog and AWU off (table 3-8). The old firmware
 drew 2.84 mA on prototype 1.
 
-The badge cannot get down to the chip's figure. The IR receiver S1 is
-always on: R28 connects it to VCC, and nothing switches it off. Its shop
-listing gives a supply current of up to 2.5 mA. S1 can account for
-most of the 2.84 mA.
+On prototype 1 the IR receiver S1 was always on: R28 connected it to
+VCC, and nothing switched it off. Its shop listing gives a supply current
+of up to 2.5 mA, so S1 could account for most of the 2.84 mA. S1 now
+gets its supply from PB23, and the firmware drives PB23 low in standby,
+so S1 draws nothing there.
 
 1. Disconnect USB and the SWD probe. Disconnect the battery from J2.
 2. Set the PPK2 to source meter, 3.7 V. Connect it to J2 as a battery:
@@ -509,16 +512,16 @@ most of the 2.84 mA.
 4. Read the average current over 10 s.
 5. Press a button. The badge wakes up.
 
-**You should see:** the current of S1 plus the CH643's standby
-current. Expect up to about 2.5 mA **(to confirm on prototype 1)**.
-Write the value in issue #14.
+**You should see:** about the CH643's standby current, near the
+datasheet's 55 µA **(to confirm on a board with S1 on PB23)**. Write the
+value in issue #14.
 
 **If not:**
 
-- More than about 2.6 mA: examine S1 and R28 first. Then the pads of
-  the CH643 that float: gap 7 in `docs/OLD_FIRMWARE.md` lists them.
-- For the CH643 alone, lift R28 and measure again. Then S1 gets no
-  power, and you should see about the datasheet's 55 µA.
+- About 2.5 mA more: S1 still gets power. Measure PB23 in standby (it
+  must be 0 V) and check that S1's supply goes only to PB23.
+- Otherwise examine the pads of the CH643 that float: gap 7 in
+  `docs/OLD_FIRMWARE.md` lists them.
 - Use the PPK2 only to measure: do not flash on PPK2 power (step 6).
 
 ## When a board passes

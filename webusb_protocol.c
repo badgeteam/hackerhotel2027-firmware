@@ -233,7 +233,7 @@ __attribute__((optimize("no-jump-tables"))) static void handle_command(const uin
             s_name_reply = true;
             break;
 
-        case CMD_BRIGHTNESS:  // the main loop saves it (Persist_SetBrightness), as it does B and D
+        case CMD_BRIGHTNESS:  // the main loop saves it (Persist_SetBrightness), as it does the menu's
             if (len < 2 || !data[1])
                 s_result = STORE_ERR_ARGS;
             else

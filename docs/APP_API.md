@@ -72,7 +72,7 @@ Every LED has a *slot*, `row * 24 + col` in the LED matrix (`HH_SLOTS` =
 | `void set_rgb(int index, uint8_t r, uint8_t g, uint8_t b)` | RGB LED `rgb[index]`. Ignores a bad index. (4) |
 | `void set_linear(uint16_t slot, uint8_t value)` | `value` in linear light, the PWM duty. (4) |
 | `void set_brightness(uint8_t b)`, `uint8_t brightness(void)` | The global brightness, 255 = unscaled. The badge keeps it over power-off. |
-| `int step_brightness(int dir)` | One of the menu's levels up (`dir > 0`) or down (`dir < 0`), as B and D outside apps; returns the level now, 0 .. `HH_BRIGHTNESS_LEVELS - 1`. `step_brightness(0)` only returns the level. (4) |
+| `int step_brightness(int dir)` | One of the menu's levels up (`dir > 0`) or down (`dir < 0`), as the menu's BRIGHTNESS steps; returns the level now, 0 .. `HH_BRIGHTNESS_LEVELS - 1`. `step_brightness(0)` only returns the level. (4) |
 
 The values are brightness as a screen shows it: the firmware applies gamma
 2.2, so 128 looks half as bright, not nearly full. Any value above 0

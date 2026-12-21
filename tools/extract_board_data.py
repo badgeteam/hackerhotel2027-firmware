@@ -2,11 +2,11 @@
 """Make webui/board_data.js from the KiCad board of the badge.
 
 The board is hackerhotel2027.kicad_pcb in the public repository
-badgeteam/hackerhotel2027-hardware. webui/board_data.js (first committed
-2026-11-20 in 076d655) comes from hardware commit HW_REV below: f6015de,
-"Prototype 1 (production)". 661f5a2, 0a441be, 8b5bb00 and d4e221e give
-the same data; 333f569 and older do not (SW2 and SW3 turned 180 degrees,
-other LEDs). The lists keep the board file's order.
+badgeteam/hackerhotel2027-hardware. webui/board_data.js comes from
+hardware commit HW_REV below: 5b2146a (2026-12-21). The prototype 1
+boards, f6015de "Prototype 1 (production)", differ in one LED: D263 is
+1.2 mm further out there, with the same row and column. The lists keep the
+board file's order.
 
 For new hardware: set HW_REV to the new commit (full SHA), run this
 script, then tools/gen_layout.py, and commit board_data.js and the
@@ -53,7 +53,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 PCB_NAME = "hackerhotel2027.kicad_pcb"
-HW_REV = "f6015de891c1a95db508acfdfb9fb68b8be4fe7c"  # CI fetches this commit
+HW_REV = "5b2146a979cee302418ba8dcdc7cfed006e001a3"  # CI fetches this commit
 RGB_PADS = (("row", "1"), ("green_row", "4"), ("blue_row", "3"))
 
 TOKEN = re.compile(r'\(|\)|"((?:[^"\\]|\\.)*)"|[^\s()"]+')

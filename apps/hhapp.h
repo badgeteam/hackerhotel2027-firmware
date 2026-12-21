@@ -12,7 +12,10 @@
 //
 // The app gets all four buttons. Holding A for a second opens the
 // badge's menu: the app gets no ticks while it is open, and goes on when
-// the menu closes, or stops when another entry is chosen. The web
+// the menu closes, or stops when another entry is chosen. An animation
+// (HH_ANIMATION() instead of HH_APP(), from HH_API_VERSION 10) gets no
+// buttons: the firmware keeps them, as for a stored animation (a tap of
+// A sleeps, B the next animation, C / D darker / brighter, hold A the menu). The web
 // interface can also stop it. Hold any button while the badge powers on, and it does not start
 // the boot item, so an app that hangs cannot lock the badge up.
 //
@@ -23,7 +26,7 @@
 #include <stdint.h>
 
 #define HH_APP_MAGIC 0x50414848u  // "HHAP"
-#define HH_API_VERSION 9  // 2: draw_text, text_width; 3: polar; 4: the helpers; 5: IR packets; 6: shots; 7: raw IR; 8: charging; 9: USB power, IR loopback, the factory test
+#define HH_API_VERSION 10  // 2: draw_text, text_width; 3: polar; 4: the helpers; 5: IR packets; 6: shots; 7: raw IR; 8: charging; 9: USB power, IR loopback, the factory test; 10: HH_ANIMATION
 
 #define HH_APP_RAM_BASE 0x20002000u
 #define HH_APP_RAM_SIZE 0x3000u  // 12 KB: the image and its .bss
@@ -50,7 +53,7 @@
 // draw_text / draw_number with this as x: the text centred on the grid
 #define HH_CENTER (-32768)
 
-// step_brightness(): the levels B and D step through outside apps (8, 16,
+// step_brightness(): the levels C and D step through outside apps (8, 16,
 // 32, 64, 128, 255)
 #define HH_BRIGHTNESS_LEVELS 6
 
@@ -68,6 +71,11 @@
 #define HH_BTN_C (1u << 1)  // SW3, PC4
 #define HH_BTN_B (1u << 2)  // SW2, PC5
 #define HH_BTN_D (1u << 3)  // SW4, PB18
+// and by their names
+#define HH_BTN_MENU  HH_BTN_A  // menu
+#define HH_BTN_BACK  HH_BTN_B  // x / back
+#define HH_BTN_LEFT  HH_BTN_C  // left / less
+#define HH_BTN_RIGHT HH_BTN_D  // right / more
 
 typedef struct {
     uint16_t r, g, b;  // slots of the red, green and blue LED
@@ -239,7 +247,7 @@ typedef struct {
 typedef struct {
     uint32_t magic;  // HH_APP_MAGIC
     uint16_t api;    // the HH_API_VERSION the app was built against
-    uint16_t flags;  // 0
+    uint16_t flags;  // 0, or HH_APP_ANIMATION
     void *load_end;  // end of the image: code, read-only data, .data
     void *bss_end;   // end of .bss, which starts at load_end
     void (*init)(const hh_api_t *api);
@@ -259,8 +267,18 @@ typedef struct {
 } hh_app_header_t;
 #endif
 
+// hh_app_header_t.flags: the app is an animation (HH_ANIMATION())
+#define HH_APP_ANIMATION 1u
+
 // Declares the app: HH_APP(my_init, my_tick); once, in one of its files.
-#define HH_APP(init_fn, tick_fn)                                                     \
+#define HH_APP_FLAGS(init_fn, tick_fn, flags)                                        \
     extern char __hh_load_end[], __hh_bss_end[];                                     \
     __attribute__((section(".hh_header"), used)) const hh_app_header_t hh_header = { \
-        HH_APP_MAGIC, HH_API_VERSION, 0, __hh_load_end, __hh_bss_end, init_fn, tick_fn}
+        HH_APP_MAGIC, HH_API_VERSION, flags, __hh_load_end, __hh_bss_end, init_fn, tick_fn}
+#define HH_APP(init_fn, tick_fn) HH_APP_FLAGS(init_fn, tick_fn, 0)
+
+// Declares an animation (HH_API_VERSION 10): as HH_APP(), but the firmware
+// keeps the buttons (pressed() and held() stay 0) and treats it as a
+// stored animation: B steps to it and on from it, a tap of A sleeps, C / D
+// make the LEDs darker / brighter, and the menu opens after 0.7 s of A.
+#define HH_ANIMATION(init_fn, tick_fn) HH_APP_FLAGS(init_fn, tick_fn, HH_APP_ANIMATION)

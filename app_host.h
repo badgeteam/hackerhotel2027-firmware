@@ -21,3 +21,7 @@ bool AppHost_Tick(uint32_t elapsed_ms, uint8_t pressed, uint8_t held);
 
 void AppHost_Stop(void);
 bool AppHost_Running(void);
+
+// True if the app image (one AppHost_Check() took) is an animation
+// (HH_ANIMATION() in apps/hhapp.h): the firmware keeps its buttons.
+bool AppHost_IsAnimation(const uint8_t* image);

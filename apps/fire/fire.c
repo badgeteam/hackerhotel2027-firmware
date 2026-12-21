@@ -1,6 +1,6 @@
 // Fire: heat rises from two rows below the grid and cools as it goes up;
-// the lower half of the outline and the arms glow like embers. B / D:
-// brighter / dimmer. As in the previous firmware's fire.
+// the lower half of the outline and the arms glow like embers. As in the
+// previous firmware's fire.
 #include "hhapp.h"
 #include "fx.h"
 
@@ -24,7 +24,6 @@ static void burn(void) {
 }
 
 static void tick(uint32_t elapsed_ms) {
-    fx_brightness_keys(hh, hh->pressed());
     frame_ms += elapsed_ms;
     if (frame_ms < FRAME_MS) return;  // the LEDs keep the last frame
     frame_ms %= FRAME_MS;
@@ -45,4 +44,4 @@ static void tick(uint32_t elapsed_ms) {
 
 static void init(const hh_api_t* api) { hh = api; }
 
-HH_APP(init, tick);
+HH_ANIMATION(init, tick);

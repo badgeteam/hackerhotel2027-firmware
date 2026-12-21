@@ -1,5 +1,7 @@
 // Helpers for animation apps (apps/ripple, galaxy, heart, ...): include
 // after hhapp.h. Everything is static, so an app keeps only what it uses.
+// Declare such an app with HH_ANIMATION(), not HH_APP(): the firmware then
+// keeps the buttons, as for a stored animation (hhapp.h).
 //
 // The animations come from the previous firmware, which worked in linear
 // light (the value was the PWM duty). hh->set() takes brightness as a
@@ -32,12 +34,6 @@ static inline void fx_hsv(const hh_api_t* hh, int i, uint8_t h, uint8_t s, uint8
 // Every 256 s it is a whole number of turns again, so ms wraps there and
 // the multiplication never overflows (an animation can run all day).
 static inline uint8_t fx_phase(uint32_t ms, uint32_t per_s) { return (uint8_t)(ms % 256000u * per_s / 1000u); }
-
-// B brighter, D dimmer, as outside apps: the menu's levels
-static inline void fx_brightness_keys(const hh_api_t* hh, uint8_t pressed) {
-    if (pressed & HH_BTN_B) hh->step_brightness(1);
-    if (pressed & HH_BTN_D) hh->step_brightness(-1);
-}
 
 // The mono LEDs: the grid's (row by row) and then the outline's
 #define FX_MONO_COUNT (208 + HH_EDGE_COUNT)

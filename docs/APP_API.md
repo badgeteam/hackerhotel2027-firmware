@@ -40,6 +40,7 @@ badge is older than the page.
 | 7 | `ir_send_raw` |
 | 8 | `charging` |
 | 9 | `usb_power`, `ir_loopback`, `factory_passed` |
+| 10 | `HH_ANIMATION()`: an animation, whose buttons the firmware keeps |
 
 | Member | Version |
 |---|---|
@@ -151,11 +152,32 @@ hh->draw_number(HH_CENTER, 4, score, 255);
 | `uint8_t held(void)` | The buttons down now. |
 
 The bits are `HH_BTN_A` .. `HH_BTN_D`, by the silkscreen letters,
-debounced. Holding A for a second opens the badge's menu: the app gets no
+debounced; or by the buttons' names: `HH_BTN_MENU` (A), `HH_BTN_BACK`
+(B, x / back), `HH_BTN_LEFT` (C, left / less) and `HH_BTN_RIGHT` (D,
+right / more). Holding A for a second opens the badge's menu: the app gets no
 ticks while it is open. The app sees that press of A too, so do not give
 a long press of A a meaning of its own; taps of A are fine. Holding C and
 D together for 3 s reboots the badge into its USB boot ROM, so do not make
 people hold both for that long.
+
+### Animations
+
+An app that only shows something, as the stored animations do (`apps/heart`,
+`fire`, `ripple`, ...), declares itself with `HH_ANIMATION(init, tick)`
+instead of `HH_APP(init, tick)` (API version 10). It sets
+`HH_APP_ANIMATION` in the header's `flags`. The firmware then keeps the
+buttons, as it does for a stored animation or text, and `pressed()` and
+`held()` stay 0:
+
+- a tap of A (menu) puts the badge to sleep, and A held for 0.7 s (not 1 s)
+  opens the menu;
+- B (x / back) starts the next animation, text or animation app in the
+  store, so the app is in the ring that B steps through;
+- C (left / less) and D (right / more) make the LEDs a level darker or
+  brighter.
+
+Use `HH_APP()` for anything that takes buttons (games, tools). Firmware
+before API version 10 refuses an image with a flag set.
 
 ## Time and chance
 

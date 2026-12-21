@@ -1,6 +1,6 @@
 // Hacker Hotel 2027: "HH" over "2027" for 4 s, then the whole name scrolls
-// by. The outline runs marquee lights like a hotel sign; the arms glow
-// warm gold. B / D: brighter / dimmer. As in the previous firmware.
+// by. The outline runs marquee lights like a hotel sign; the arms glow warm
+// gold. As in the previous firmware.
 #include "hhapp.h"
 #include "fx.h"
 
@@ -24,7 +24,6 @@ static void digit(int d, int row, int col) {
 
 static void tick(uint32_t elapsed_ms) {
     (void)elapsed_ms;
-    fx_brightness_keys(hh, hh->pressed());
     uint32_t ms = hh->millis();
     hh->clear();
     uint32_t scroll_ms = (uint32_t)(hh->text_width(HOTEL_NAME) + HH_GRID_W) * 1000 / SCROLL_CPS, k = ms % (LOGO_MS + scroll_ms);
@@ -47,4 +46,4 @@ static void tick(uint32_t elapsed_ms) {
 
 static void init(const hh_api_t* api) { hh = api; }
 
-HH_APP(init, tick);
+HH_ANIMATION(init, tick);

@@ -130,8 +130,8 @@ not run `make clean`.
 |---|---|
 | `tools/app_test/run.sh` | the apps: game rules on the PC, no text drawn over in the same tick (every app alone for a while), then every app in the emulator with random buttons |
 | `tools/codec_test/run.sh` | the web interface and the firmware decode animations the same way |
-| `tools/brightness_test/run.sh` | the brightness: the start value, the USB command and `tools/badge.py brightness`, kept over a power cycle, the level on the grid in the menu, and that B / D outside apps leave it |
-| `tools/browse_test/run.sh` | a tap of D (C) outside apps steps forward (back) through the name tag, the animations and the texts, and skips the apps and any animation that cannot start (a store of apps only: the name tag stays); an app keeps C and D; long presses, C + D, and presses from the menu do not step. A tap of A outside apps puts the badge to sleep; a hold, a press with another button, a press in an app, and the press that wakes it do not |
+| `tools/brightness_test/run.sh` | the brightness: the start value, the USB command and `tools/badge.py brightness`, kept over a power cycle, the level on the grid in the menu, and that C / D outside apps step it down / up a level (on the name tag, a text and the host's drawing; not in an app, not the second key of C + D) and B leaves it |
+| `tools/buttons_test/run.sh` | a press of B outside apps steps through the name tag, the animations, the texts and the animation apps (`HH_ANIMATION()`), and skips the other apps and any animation that cannot start (a store of apps only: the name tag stays); an app keeps B; presses from the menu or an app do not step. In an animation app (heart) the firmware keeps the buttons: B, C / D, a tap of A, and the menu after 0.7 s. A tap of A outside apps puts the badge to sleep; a hold, a press with another button, a press in an app, and the press that wakes it do not |
 | `tools/text_test/run.sh` | text items, from the web interface to the emulator |
 | `tools/ir_test/run.sh` | the infrared codec, and raw frames from an app on the emulator |
 | `tools/four_test/run.sh` | 4 in a row: rules on the PC, and whole games on two emulators |

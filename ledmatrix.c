@@ -38,8 +38,11 @@ static void fill_halves(uint8_t top, uint8_t bottom) {
     for (unsigned slot = 0; slot < LED_MATRIX_SLOTS; slot++) LEDMatrix_SetSlot(slot, slot < LED_MATRIX_SLOTS / 2 ? top : bottom);
 }
 
-// Hold A this long for the menu; in an app longer, since the app has A too.
-// Outside apps, a shorter press of A (a tap) puts the badge in standby.
+// The buttons: A (PB20) menu, B (PC5) back, C (PC4) left / less, D (PB18)
+// right / more. Hold A this long for the menu; in an app longer, since the
+// app has A too. Outside apps, a shorter press of A (a tap) puts the badge
+// in standby, B shows the next animation or text, and C / D make the
+// LEDs darker / brighter.
 #define MENU_HOLD_MS 700
 #define MENU_HOLD_APP_MS 1000
 
@@ -48,12 +51,6 @@ static void fill_halves(uint8_t top, uint8_t bottom) {
 #define START_BRIGHTNESS 32
 
 static uint8_t own_brightness(void) { return Persist_Brightness() ? Persist_Brightness() : START_BRIGHTNESS; }
-
-// C or D outside apps: a press shorter than this, with the other one up all
-// the time, is a tap and shows the previous (C) or next (D) animation or
-// text (browse). A longer press is no tap, and C + D together is the boot
-// ROM chord, never a tap.
-#define BROWSE_TAP_MS 500
 
 // What the LEDs showed when the menu opened, to put back when it closes
 static uint8_t s_saved_leds[LED_MATRIX_ROWS * LED_MATRIX_COLS];
@@ -67,6 +64,18 @@ static void restore_leds(void) {
 }
 
 static bool item_runs(void) { return g_app_mode == APP_MODE_FLASH_PATTERN || g_app_mode == APP_MODE_APP; }
+
+// The app that runs is an animation (HH_ANIMATION(), apps/hhapp.h): the
+// firmware keeps the buttons, as for a stored animation
+static bool s_anim_app;
+
+// Whether the firmware has the buttons: outside apps, and in an animation app
+static bool firmware_keys(void) { return g_app_mode != APP_MODE_APP || s_anim_app; }
+
+// In the ring of B (browse_next): animations, texts and animation apps
+static bool in_ring(const store_item_t* item) {
+    return item && (item->type != STORE_TYPE_APP || AppHost_IsAnimation(Store_Payload(item)));
+}
 
 // Into the USB boot ROM (UPDATE in the menu, or BOOT_ROM from the web interface),
 // writing a pending change to the persistent record first
@@ -142,6 +151,7 @@ static void run_item(uint8_t index) {
     AppHost_Stop();
     factory_end();
     g_app_mode = APP_MODE_NAMETAG;
+    s_anim_app = false;
     const store_item_t* item = Store_Item(index);
     if (!item) return;
     g_running_item = index;
@@ -153,28 +163,59 @@ static void run_item(uint8_t index) {
     } else if (item->type == STORE_TYPE_APP && AppHost_Start(Store_Payload(item), item->length, item->name)) {
         g_app_mode = APP_MODE_APP;
         s_factory = !memcmp(item->name, "FACTORY", 8);
+        s_anim_app = AppHost_IsAnimation(Store_Payload(item));
     }
 }
 
-// A tap of D (dir 1) or C (dir -1) outside apps: the next or previous stop
-// in the ring of the name tag, then every animation and text in store
-// order, then the name tag again. Apps are not in the ring: an app keeps C
-// and D for itself, so browsing into one would end the browsing (leave an
-// app with the menu). From the name tag or the host's drawing (custom
-// mode): the first (D) or last (C) animation or text. An item that cannot
-// start (the store checks less than the player) is skipped too, so it does
-// not hide the items after it.
-static void browse(int dir) {
-    int count = Store_Count();
-    int i = g_app_mode == APP_MODE_FLASH_PATTERN ? g_running_item + dir : dir > 0 ? 0 : count - 1;
-    for (; i >= 0 && i < count; i += dir) {
-        const store_item_t* item = Store_Item((uint8_t)i);
-        if (item && item->type != STORE_TYPE_APP) {
+// A press of B (x / back) where the firmware has the buttons: the next
+// stop in the ring of the name tag, then every animation, text and
+// animation app (in_ring) in store order, then the name tag again. Other
+// apps are not in the ring: such an app keeps B for itself, so stepping
+// into one would end the stepping (leave an app with the menu). From the
+// name tag or the host's drawing (custom mode): the first in the ring. An
+// item that cannot start (the store checks less than the player) is
+// skipped too, so it does not hide the items after it.
+static void browse_next(void) {
+    int i = g_app_mode == APP_MODE_FLASH_PATTERN || g_app_mode == APP_MODE_APP ? g_running_item + 1 : 0;
+    for (; i < Store_Count(); i++) {
+        if (in_ring(Store_Item((uint8_t)i))) {
             run_item((uint8_t)i);
-            if (g_app_mode == APP_MODE_FLASH_PATTERN) return;
+            if (g_app_mode != APP_MODE_NAMETAG) return;
         }
     }
+    AppHost_Stop();
+    s_anim_app = false;
     g_app_mode = APP_MODE_NAMETAG;
+}
+
+// What the firmware does with the buttons where it has them (firmware_keys):
+// C (left, less) and D (right, more) one brightness level down or up, B
+// (x / back) the next in the ring, and a tap of A (menu) standby. `fresh`:
+// the firmware did not have the buttons on the previous pass, so a press
+// of A that went down before is no tap.
+static void own_keys(uint8_t buttons, uint8_t held, bool fresh) {
+    static bool a_tap;  // A went down while the firmware had the buttons, and so far it is a tap
+
+    // C and D, on the press. Not the second of C + D: that press starts the
+    // boot ROM chord, which puts back the brightness from before it.
+    if ((buttons & HH_BTN_C) && !(held & HH_BTN_D)) Menu_StepBrightness(-1);
+    if ((buttons & HH_BTN_D) && !(held & HH_BTN_C)) Menu_StepBrightness(1);
+
+    // B: the next animation or text (browse_next), on the press
+    if (buttons & HH_BTN_B) browse_next();
+
+    // A tap of A: standby, on its release, as soon as it can be told from a
+    // hold (which opens the menu). Not a tap: a press that started in an
+    // app, the menu or the factory test, or one with another button down
+    // during it.
+    if (fresh) a_tap = false;
+    if (buttons & HH_BTN_A) a_tap = true;
+    if (held & ~HH_BTN_A) a_tap = false;
+    if (a_tap && !(held & HH_BTN_A)) {
+        a_tap = false;
+        standby();
+        buttons_ignore_held();  // the press that woke the badge
+    }
 }
 
 int main(void) {
@@ -213,10 +254,7 @@ int main(void) {
     uint8_t chord_brightness = own_brightness();  // from before C or D went down
     uint8_t last_mode = 0;  // to start the name tag when it comes on
     bool menu_open = false;
-    bool outside = false;      // the previous pass ran outside apps, to its end
-    uint8_t tap_key = 0;       // C or D went down outside apps, and so far it is a tap
-    uint32_t tap_ms = 0;       // how long it has been down
-    bool a_tap = false;        // A went down outside apps, and so far it is a tap
+    bool outside = false;      // the firmware had the buttons on the previous pass, to its end
     uint8_t menu_mode = 0, menu_item = STORE_NONE;  // what ran when it opened
 
     while (1) {
@@ -296,8 +334,7 @@ int main(void) {
         // Hold A: the menu, also from an app (which gets the press of A too),
         // but not from the factory test
         hold_ms = held & HH_BTN_A && !s_factory ? hold_ms + elapsed_ms : 0;
-        if (hold_ms >= (g_app_mode == APP_MODE_APP ? MENU_HOLD_APP_MS : MENU_HOLD_MS)) {
-            a_tap = false;
+        if (hold_ms >= (firmware_keys() ? MENU_HOLD_MS : MENU_HOLD_APP_MS)) {
             save_leds();
             menu_mode = g_app_mode;
             menu_item = g_running_item;
@@ -308,6 +345,13 @@ int main(void) {
             continue;
         }
 
+        if (g_app_mode == APP_MODE_APP && s_anim_app) {
+            // An animation app: the firmware has the buttons (it may start
+            // the next item, or sleep), the app none
+            own_keys(buttons, held, !was_outside);
+            buttons = held = 0;
+            outside = true;
+        }
         if (g_app_mode == APP_MODE_APP) {
             // The app has the buttons and the infrared. The name tag starts
             // afresh after it, which drops the shots the app left queued.
@@ -333,33 +377,13 @@ int main(void) {
         infrared_packet_t packet;
         while (infrared_receive_packet(&packet)) {}
 
-        // A tap of C or D shows the previous or next animation or text
-        // (browse), on its release. Not a tap: a press that started in an
-        // app, the menu or the factory test; a long press; the other one
-        // down at any time during it (C + D is a chord).
-        if (!was_outside) tap_key = 0;
-        if (buttons & (HH_BTN_C | HH_BTN_D)) {
-            tap_key = buttons & HH_BTN_C ? HH_BTN_C : HH_BTN_D;
-            tap_ms = 0;
-        }
-        if (held & tap_key) {
-            tap_ms += elapsed_ms;
-            if ((held & (HH_BTN_C | HH_BTN_D)) != tap_key || tap_ms >= BROWSE_TAP_MS) tap_key = 0;
-        } else if (tap_key) {
-            browse(tap_key == HH_BTN_D ? 1 : -1);
-            tap_key = 0;
-        }
-
-        // A tap of A: standby, on its release (a hold opens the menu, above).
-        // Not a tap: a press that started in an app, the menu or the factory
-        // test, or one with another button down during it.
-        if (!was_outside) a_tap = false;
-        if (buttons & HH_BTN_A) a_tap = true;
-        if (held & ~HH_BTN_A) a_tap = false;
-        if (a_tap && !(held & HH_BTN_A)) {
-            a_tap = false;
-            standby();
-            buttons_ignore_held();  // the press that woke the badge
+        // The buttons: B, C, D and a tap of A (own_keys). B may start an
+        // animation app: it runs from the next pass.
+        own_keys(buttons, held, !was_outside);
+        if (g_app_mode == APP_MODE_APP) {
+            outside = true;  // (only an animation app is in the ring)
+            Delay_Ms(TICK_MS);
+            continue;
         }
 
         infrared_nec_message_t message;

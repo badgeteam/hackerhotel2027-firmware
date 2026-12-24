@@ -7,7 +7,6 @@
 // Copyright (c) 2026, __robot@PLT
 // SPDX-License-Identifier: CC0 OR MIT
 
-#include <string.h>
 #include "fx.h"
 #include "hhapp.h"
 
@@ -173,8 +172,7 @@ static void handle_packets(uint32_t elapsed_ms) {
         // Each valid Proxima packet postpones this transmission only.
         quiet_intervals = -1;
         send_in_ms += 500;
-        packet_t packet;
-        memcpy(&packet, raw.data, sizeof(packet_t));
+        packet_t packet = *(packet_t const*)raw.data;
         if (packet.flags & FLAG_INIT) {
             ripple_ms = -(hh->random() & 255);
         }

@@ -171,7 +171,7 @@
   {
    "name": "SWOOSH",
    "file": "swoosh.hhapp",
-   "bytes": 2708,
+   "bytes": 2744,
    "api": 10,
    "description": "Vibe coded by Pascal, SWOOSH spins and zooms your name with synchronized color sweeps on the arms. Long names scroll in a continuous loop.",
    "recommended": false

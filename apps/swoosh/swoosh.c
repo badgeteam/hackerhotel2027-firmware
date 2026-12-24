@@ -22,7 +22,8 @@
 #define TEXT_Y ((HH_GRID_H - HH_FONT_H) / 2)
 
 static const hh_api_t* hh;
-static char displayed_name[HH_NAME_MAX + 1];
+static const char fallback_name[] = "HACKER HOTEL 2027";
+static char cached_name[HH_NAME_MAX + 1];
 static uint8_t columns[HH_NAME_MAX * HH_FONT_ADVANCE];
 static int text_width;
 static uint32_t last_frame;
@@ -65,7 +66,7 @@ static int glyph_edge(int glyph, bool left) {
     return origin - glyph + (text_width - HH_GRID_W) / 2;
 }
 
-static void capture_name(const char* name) {
+static bool capture_name(const char* name) {
     int x = 0;
     int first = -1, last = -1;
     for (int i = 0; i < HH_NAME_MAX && name[i]; i++, x += HH_FONT_ADVANCE) {
@@ -84,9 +85,10 @@ static void capture_name(const char* name) {
             }
         }
     }
+    if (first < 0) return false;
     text_width = x - (HH_FONT_ADVANCE - HH_FONT_W);
-    scroll.start_x = first < 0 ? 0 : glyph_edge(first, true);
-    scroll.end_x = last < 0 ? 0 : glyph_edge(last, false);
+    scroll.start_x = glyph_edge(first, true);
+    scroll.end_x = glyph_edge(last, false);
     if (scroll.start_x <= scroll.end_x) {
         // A name that fits can stay near the center at full size.
         scroll.start_x = scroll.end_x = clamp(0, scroll.start_x, scroll.end_x);
@@ -102,20 +104,22 @@ static void capture_name(const char* name) {
     int pass_ms = travel ? (travel * COLUMN_MS * range + speed - 1) / speed : 1200;
     // An even duration gives the opposing pans an exact shared midpoint.
     scroll.loop_ms = 2 * scroll.read_ms + pass_ms + (pass_ms & 1);
+    return true;
 }
 
 static bool refresh_name(void) {
     const char* name = hh->name();
-    if (!name[0]) name = "HACKER HOTEL 2027";
+    if (!name[0]) name = fallback_name;
 
     // The firmware returns the same buffer after a WebUSB name change.
     // Keep a copy to compare its contents before rebuilding the glyph strip.
     int i = 0;
-    while (name[i] && name[i] == displayed_name[i]) i++;
-    if (name[i] == displayed_name[i]) return false;
-    for (; name[i]; i++) displayed_name[i] = name[i];
-    displayed_name[i] = '\0';
-    capture_name(displayed_name);
+    while (name[i] && name[i] == cached_name[i]) i++;
+    if (name[i] == cached_name[i]) return false;
+    for (; name[i]; i++) cached_name[i] = name[i];
+    cached_name[i] = '\0';
+    // Keep the saved spelling in the cache even when the font draws it blank.
+    if (!capture_name(cached_name)) capture_name(fallback_name);
     return true;
 }
 
@@ -238,7 +242,7 @@ static void draw(uint32_t t) {
 
 static void init(const hh_api_t* api) {
     hh = api;
-    displayed_name[0] = '\0';
+    cached_name[0] = '\0';
     refresh_name();
     scene_ms = 0;
     last_frame = hh->millis();

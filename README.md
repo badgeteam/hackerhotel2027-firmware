@@ -93,7 +93,7 @@ there: a dot (A), a cross (B), and arrows that point outwards (C and D).
 
 When no app runs and the menu is closed (the name tag, an animation or a
 text plays, or the host's drawing shows), and in an animation app (heart,
-fire, galaxy, hotel, life, ripple, twinkle, sparkle: see below):
+fire, galaxy, hotel, life, proxima, ripple, twinkle, sparkle: see below):
 
 - **A tap of A** puts the badge to sleep, as SLEEP in the menu does. It
   acts when you let go of A, before the press becomes a hold (which opens
@@ -417,6 +417,12 @@ them at each other: they pair up by themselves, and the badge that asked
 first starts. C / D aim, B drops. Drop a disc before another badge
 answers, and you play against your own badge. After 20 s without an
 answer from the other badge, the game ends.
+
+**Proxima** (`apps/proxima`, in the App library) synchronizes the red,
+green and blue fades of nearby badges over infrared. Start it on two or
+more badges and point them at each other. A white ripple travels from
+the centre to the arm tips when a badge joins. After two broadcast
+intervals without hearing another badge, the colours drift independently.
 
 An app gets the infrared to itself. The packets (`ir_codec.h`) can carry up to 32 bytes, and apps can
 send and receive them too (`apps/README.md`).

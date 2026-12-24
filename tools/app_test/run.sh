@@ -16,7 +16,7 @@ for t in util simon whack breakout flappy pong startris chase maze hilo snake ey
 done
 # The animations: each app built under a prefix, into one test
 objs=""
-for a in ripple galaxy heart twinkle life fire hotel; do
+for a in ripple galaxy heart twinkle life fire hotel proxima; do
     extra=""
     [ "$a" = life ] && extra="-DLIFE"
     cc -std=gnu11 -O1 -fsanitize=address,undefined -I"$root" -I"$root/apps" -DAPP_PREFIX=$a $extra \

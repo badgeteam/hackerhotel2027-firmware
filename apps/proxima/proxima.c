@@ -5,7 +5,7 @@
 // and whenever another badge announces its arrival.
 
 // Copyright (c) 2026, __robot@PLT
-// SPDX-License-Identifier: CC0 OR MIT
+// SPDX-License-Identifier: CC0-1.0 OR MIT
 
 #include "fx.h"
 #include "hhapp.h"

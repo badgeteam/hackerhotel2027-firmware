@@ -9,6 +9,7 @@ interface (webusb_protocol.h). Needs pyusb (pip install pyusb).
   tools/badge.py run INDEX [--boot]        start an item (--boot: also at power-on)
   tools/badge.py stop                      stop the running animation or app
   tools/badge.py delete INDEX              remove one item; the items after it move down one
+  tools/badge.py delete NAME               remove the first app with this name (case-insensitive)
   tools/badge.py erase                     erase every item (the name and app data stay)
   tools/badge.py factory                   run the factory test now (docs/FACTORY_TEST.md):
                                            store it (apps/build/factory.hhapp) unless it is
@@ -431,7 +432,8 @@ def main():
     r.add_argument("--boot", action="store_true")
     sub.add_parser("stop")
     d = sub.add_parser("delete")
-    d.add_argument("index", type=int)
+    d.add_argument("target", metavar="INDEX_OR_NAME",
+                   help="numeric item index or first matching app name (case-insensitive)")
     sub.add_parser("erase")
     sub.add_parser("recommended")
     sub.add_parser("factory")
@@ -493,7 +495,17 @@ def main():
     elif args.cmd == "stop":
         badge.send(0x26)
     elif args.cmd == "delete":
-        badge.check(badge.send(0x27, args.index, timeout=10000), "delete")
+        if args.target.isdecimal():
+            index = int(args.target)
+        else:
+            name = args.target.casefold()
+            for index in range(badge.send(0xFF)["count"]):
+                item = badge.check(badge.send(0x24, index), "info")["item"]
+                if item["type"] == 2 and item["name"].casefold() == name:
+                    break
+            else:
+                sys.exit("no app named %r" % args.target)
+        badge.check(badge.send(0x27, index, timeout=10000), "delete")
     elif args.cmd == "erase":
         badge.send(0x20, timeout=10000)
     elif args.cmd == "factory":

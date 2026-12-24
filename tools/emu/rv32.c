@@ -4,8 +4,8 @@
 // It knows what an app built by apps/Makefile can contain: the base
 // integer instructions, M (multiply, divide) and C (the 16-bit forms). An
 // atomic or CSR instruction is reported as a fault. Memory is the
-// emulated RAM and ROM (emu.h), which sit at their own addresses in this
-// process, so a guest address is used as a host pointer after a range check.
+// emulated RAM and ROM (emu.h). Guest addresses are translated to host
+// pointers after a range check.
 #include <stdio.h>
 #include <string.h>
 
@@ -24,16 +24,11 @@ static bool fail(run_t* r, const char* what, uint32_t addr) {
     return false;
 }
 
-static bool readable(uint32_t a, unsigned n) {
-    return (a >= EMU_RAM_BASE && a + n <= EMU_RAM_BASE + EMU_RAM_SIZE) ||
-           (a >= EMU_ROM_BASE && a + n <= EMU_ROM_BASE + EMU_ROM_SIZE);
-}
-
-static bool writable(uint32_t a, unsigned n) { return a >= EMU_RAM_BASE && a + n <= EMU_RAM_BASE + EMU_RAM_SIZE; }
-
 static uint32_t load(run_t* r, uint32_t a, unsigned n, bool sign) {
-    if (!readable(a, n)) return fail(r, "read outside RAM", a), 0;
-    const uint8_t* p = (const uint8_t*)(uintptr_t)a;
+    const uint8_t* p;
+    if (emu_in_ram(a, n)) p = emu_ram_at(a);
+    else if (emu_in_rom(a, n)) p = emu_rom_at(a);
+    else return fail(r, "read outside RAM", a), 0;
     uint32_t v = 0;
     for (unsigned i = 0; i < n; i++) v |= (uint32_t)p[i] << (8 * i);
     if (sign && n < 4 && (v >> (8 * n - 1)) & 1) v |= ~0u << (8 * n);
@@ -41,13 +36,15 @@ static uint32_t load(run_t* r, uint32_t a, unsigned n, bool sign) {
 }
 
 static void store(run_t* r, uint32_t a, unsigned n, uint32_t v) {
-    if (!writable(a, n)) {
+    if (!emu_in_ram(a, n)) {
         fail(r, "write outside RAM", a);
         return;
     }
-    uint8_t* p = (uint8_t*)(uintptr_t)a;
+    uint8_t* p = emu_ram_at(a);
     for (unsigned i = 0; i < n; i++) p[i] = (uint8_t)(v >> (8 * i));
 }
+
+static uint16_t read_instruction_halfword(const uint8_t* p) { return p[0] | (uint16_t)p[1] << 8; }
 
 static int32_t sext(uint32_t v, int bits) { return (int32_t)(v << (32 - bits)) >> (32 - bits); }
 
@@ -260,11 +257,12 @@ bool rv_call(rv_cpu* cpu, uint32_t fn, const uint32_t* args, int nargs, uint64_t
             cpu->pc = cpu->x[1];
             continue;
         }
-        if (pc & 1 || pc < 0x20002000u || pc + 2 > EMU_RAM_BASE + EMU_RAM_SIZE) return fail(&r, "jump outside the app", pc);
-        uint16_t lo = *(const uint16_t*)(uintptr_t)pc;
+        if (pc & 1 || pc < EMU_STACK_TOP || !emu_in_ram(pc, 2)) return fail(&r, "jump outside the app", pc);
+        const uint8_t* instruction = emu_ram_at(pc);
+        uint16_t lo = read_instruction_halfword(instruction);
         if ((lo & 3) == 3) {
-            if (pc + 4 > EMU_RAM_BASE + EMU_RAM_SIZE) return fail(&r, "jump outside the app", pc);
-            uint32_t in = lo | (uint32_t)*(const uint16_t*)(uintptr_t)(pc + 2) << 16;
+            if (!emu_in_ram(pc, 4)) return fail(&r, "jump outside the app", pc);
+            uint32_t in = lo | (uint32_t)read_instruction_halfword(instruction + 2) << 16;
             cpu->pc = exec32(&r, pc, in);
         } else {
             cpu->pc = exec16(&r, pc, lo);

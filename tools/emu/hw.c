@@ -39,6 +39,7 @@
 // in Delay_Ms(); the reader thread takes it to hand over a USB packet,
 // IR or the buttons. So, like on the chip, an interrupt never runs in the
 // middle of the firmware's own work, only between two of its steps.
+#include <err.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -66,6 +67,8 @@ AFIO_TypeDef emu_afio;
 RCC_TypeDef emu_rcc;
 USBFS_TypeDef emu_usbfs;
 ESG_TypeDef emu_esig;
+uint8_t* emu_ram;
+uint8_t* emu_rom;
 
 static pthread_mutex_t s_lock = PTHREAD_MUTEX_INITIALIZER;   // see above
 static pthread_mutex_t s_out = PTHREAD_MUTEX_INITIALIZER;    // stdout
@@ -385,52 +388,62 @@ void jump_to_bootloader(void) {
 
 // --- Flash (flash_pages.h) --------------------------------------------------------
 
-static bool in_store(uint32_t addr) { return addr >= STORE_FLASH_BASE && addr + FLASH_PAGE_SIZE <= STORE_FLASH_BASE + STORE_FLASH_SIZE; }
+static uint8_t* s_flash;
+
+static bool in_store(uint32_t addr) {
+    return addr >= STORE_FLASH_BASE && addr - STORE_FLASH_BASE <= STORE_FLASH_SIZE - FLASH_PAGE_SIZE;
+}
+
+static uint8_t* flash_at(uint32_t addr) { return s_flash + (addr - STORE_FLASH_BASE); }
+
+const void* FlashPages_Data(uint32_t addr) { return flash_at(addr); }
 
 void FlashPages_Erase(uint32_t addr) {
-    if (in_store(addr)) memset((void*)(uintptr_t)addr, 0xFF, FLASH_PAGE_SIZE);
+    if (in_store(addr)) memset(flash_at(addr), 0xFF, FLASH_PAGE_SIZE);
 }
 
 void FlashPages_Program(uint32_t addr, const uint8_t* data) {
-    if (in_store(addr)) memcpy((void*)(uintptr_t)addr, data, FLASH_PAGE_SIZE);
+    if (in_store(addr)) memcpy(flash_at(addr), data, FLASH_PAGE_SIZE);
 }
 
-// The store lives in a file, mapped at the address it has on the chip, so
-// the firmware's pointers into flash work as they are. A new file starts
-// erased (all 0xFF).
-#define FULL_FLASH (62 * 1024)
+// Map from offset zero so the file layout works with any host page size.
+// The store starts after the 2 KB prefix in an emulator file, or at its
+// flash offset in a whole image. Extend a short file with erased bytes.
+#define STORE_IMAGE_OFFSET (STORE_FLASH_BASE - 0x08000000u)
+#define STORE_EMU_OFFSET 0x800u  // tools/factory_image.py EMU_STORE
+#define FULL_FLASH (STORE_IMAGE_OFFSET + STORE_FLASH_SIZE)
 #define IMAGE_MIN (FULL_FLASH - 256)  // a whole image (tools/factory_image.py IMAGE_SIZE)
 
 static void map_flash(const char* path) {
-    uintptr_t page = STORE_FLASH_BASE & ~0xFFFu;
-    size_t size = (STORE_FLASH_BASE + STORE_FLASH_SIZE) - page;
     int fd = open(path, O_RDWR | O_CREAT, 0644);
-    if (fd < 0) {
-        fprintf(stderr, "%s: %s\n", path, strerror(errno));
-        exit(1);
-    }
-    off_t old = lseek(fd, 0, SEEK_END);
-    off_t at = old >= IMAGE_MIN ? (off_t)(page - 0x08000000u) : 0;
-    if (old < at + (off_t)size) {
+    if (fd < 0) err(1, "%s", path);
+    off_t length = lseek(fd, 0, SEEK_END);
+    if (length < 0) err(1, "seek %s", path);
+    off_t offset = length >= IMAGE_MIN ? STORE_IMAGE_OFFSET : STORE_EMU_OFFSET;
+    off_t size = offset + STORE_FLASH_SIZE;
+    if (length < size) {
         uint8_t ff[4096];
         memset(ff, 0xFF, sizeof ff);
-        for (off_t n = old, end = at + (off_t)size; n < end; n += sizeof ff)
-            if (write(fd, ff, end - n < (off_t)sizeof ff ? (size_t)(end - n) : sizeof ff) < 0) exit(1);
+        while (length < size) {
+            size_t count = (size_t)(size - length);
+            if (count > sizeof ff) count = sizeof ff;
+            ssize_t written = write(fd, ff, count);
+            if (written < 0 && errno == EINTR) continue;
+            if (written < 0) err(1, "extend %s", path);
+            if (!written) errx(1, "could not extend %s", path);
+            length += written;
+        }
     }
-    void* p = mmap((void*)page, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED_NOREPLACE, fd, at);
-    if (p != (void*)page) {
-        fprintf(stderr, "cannot map the flash at 0x%lx\n", (unsigned long)page);
-        exit(1);
-    }
+    uint8_t* mapping = mmap(NULL, (size_t)size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (mapping == MAP_FAILED) err(1, "map %s", path);
+    close(fd);
+    s_flash = mapping + offset;
 }
 
-static void map_ram(uintptr_t start, size_t size) {
-    void* p = mmap((void*)start, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-    if (p != (void*)start) {
-        fprintf(stderr, "cannot map RAM at 0x%lx\n", (unsigned long)start);
-        exit(1);
-    }
-    memset(p, 0, size);
+static uint8_t* map_memory(size_t size) {
+    void* p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (p == MAP_FAILED) err(1, "map app memory");
+    return p;
 }
 
 // --- The loop: Delay_Ms() and the reader thread ------------------------------------
@@ -496,8 +509,8 @@ int firmware_main(void);  // ledmatrix.c's main()
 int main(int argc, char** argv) {
     const char* flash = argc > 1 ? argv[1] : "hh27-emu-flash.bin";
     map_flash(flash);
-    map_ram(EMU_RAM_BASE, EMU_RAM_SIZE);
-    map_ram(EMU_ROM_BASE, EMU_ROM_SIZE);  // the API table for apps (app.c)
+    emu_ram = map_memory(EMU_RAM_SIZE);
+    emu_rom = map_memory(EMU_ROM_SIZE);  // the API table for apps (app.c)
     emu_esig.UID0 = (uint32_t)now_us() ^ (uint32_t)getpid() * 2654435761u;
     set_buttons(argc > 2 ? (uint8_t)strtoul(argv[2], NULL, 16) : 0);  // held at power-on
 

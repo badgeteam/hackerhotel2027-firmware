@@ -26,34 +26,39 @@ static uint32_t s_name_addr;  // a copy of the name in the ROM, for name()
 
 static uint32_t rom_put(uint32_t* at, const void* data, uint32_t len) {
     uint32_t addr = *at;
-    memcpy((void*)(uintptr_t)addr, data, len);
+    memcpy(emu_rom_at(addr), data, len);
     *at = (addr + len + 3) & ~3u;
     return addr;
 }
 
 static void build_rom(void) {
-    uint32_t* table = (uint32_t*)(uintptr_t)EMU_ROM_BASE;
-    uint32_t at = EMU_ROM_BASE + 4 + 4 * M_COUNT;
+    uint32_t table[1 + M_COUNT];
+    uint32_t at = EMU_ROM_BASE + sizeof table;
     table[0] = HH_API_VERSION | (uint32_t)(4 + 4 * M_COUNT) << 16;  // version, size on the badge
     for (unsigned m = 0; m < M_COUNT; m++) table[1 + m] = EMU_TRAP_BASE + 4 * m;
     table[1 + M_GRID] = rom_put(&at, s_api->grid, sizeof(uint16_t) * HH_GRID_W * HH_GRID_H);
     table[1 + M_EDGE] = rom_put(&at, s_api->edge, sizeof(uint16_t) * HH_EDGE_COUNT);
     table[1 + M_RGB] = rom_put(&at, s_api->rgb, sizeof(hh_rgb_t) * HH_RGB_COUNT);
     table[1 + M_POLAR] = rom_put(&at, s_api->polar, 2 * HH_SLOTS);
+    memcpy(emu_rom, table, sizeof table);
     s_name_addr = at;
-    at += HH_NAME_MAX + 4;
 }
-
-static bool in_ram(uint32_t a, uint32_t n) { return a >= EMU_RAM_BASE && a + n <= EMU_RAM_BASE + EMU_RAM_SIZE && a + n >= a; }
 
 // A NUL-terminated string in the app's RAM or ROM, or NULL
 static const char* app_string(uint32_t a) {
-    for (uint32_t i = 0; i < 256; i++) {
-        bool ok = in_ram(a + i, 1) || (a + i >= EMU_ROM_BASE && a + i < EMU_ROM_BASE + EMU_ROM_SIZE);
-        if (!ok) return NULL;
-        if (!*(const char*)(uintptr_t)(a + i)) return (const char*)(uintptr_t)a;
+    const uint8_t* text;
+    uint32_t available;
+    if (emu_in_ram(a, 1)) {
+        text = emu_ram_at(a);
+        available = EMU_RAM_BASE + EMU_RAM_SIZE - a;
+    } else if (emu_in_rom(a, 1)) {
+        text = emu_rom_at(a);
+        available = EMU_ROM_BASE + EMU_ROM_SIZE - a;
+    } else {
+        return NULL;
     }
-    return NULL;
+    if (available > 256) available = 256;
+    return memchr(text, 0, available) ? (const char*)text : NULL;
 }
 
 static void trap(rv_cpu* cpu, unsigned m) {
@@ -71,7 +76,7 @@ static void trap(rv_cpu* cpu, unsigned m) {
         case M_RANDOM: r = s_api->random(); break;
         case M_IR_SEND: r = s_api->ir_send((uint16_t)a0, (uint8_t)a1); break;
         case M_IR_RECEIVE:
-            r = in_ram(a0, sizeof(hh_ir_t)) && s_api->ir_receive((hh_ir_t*)(uintptr_t)a0);
+            r = emu_in_ram(a0, sizeof(hh_ir_t)) && s_api->ir_receive((hh_ir_t*)emu_ram_at(a0));
             break;
         case M_STANDBY: s_api->standby(); break;
         case M_EXIT: s_api->exit(); break;
@@ -82,8 +87,9 @@ static void trap(rv_cpu* cpu, unsigned m) {
         }
         case M_NAME: {
             const char* name = s_api->name();
-            memset((void*)(uintptr_t)s_name_addr, 0, HH_NAME_MAX + 1);
-            memcpy((void*)(uintptr_t)s_name_addr, name, strnlen(name, HH_NAME_MAX));
+            uint8_t* dest = emu_rom_at(s_name_addr);
+            memset(dest, 0, HH_NAME_MAX + 1);
+            memcpy(dest, name, strnlen(name, HH_NAME_MAX));
             r = s_name_addr;
             break;
         }
@@ -92,8 +98,8 @@ static void trap(rv_cpu* cpu, unsigned m) {
             if (s) s_api->set_name(s);
             break;
         }
-        case M_LOAD: r = in_ram(a0, a1) && s_api->load((void*)(uintptr_t)a0, a1); break;
-        case M_SAVE: r = in_ram(a0, a1) && s_api->save((const void*)(uintptr_t)a0, a1); break;
+        case M_LOAD: r = emu_in_ram(a0, a1) && s_api->load(emu_ram_at(a0), a1); break;
+        case M_SAVE: r = emu_in_ram(a0, a1) && s_api->save(emu_ram_at(a0), a1); break;
         case M_DRAW_TEXT: {
             const char* s = app_string(x[12]);
             r = s ? (uint32_t)s_api->draw_text((int32_t)a0, (int32_t)a1, s, (uint8_t)x[13]) : 0;
@@ -113,22 +119,22 @@ static void trap(rv_cpu* cpu, unsigned m) {
         case M_DRAW_NUMBER: r = (uint32_t)s_api->draw_number((int32_t)a0, (int32_t)a1, (int32_t)x[12], (uint8_t)x[13]); break;
         case M_STEP_BRIGHTNESS: r = (uint32_t)s_api->step_brightness((int32_t)a0); break;
         case M_IR_SEND_PACKET:
-            r = (uint8_t)x[12] <= HH_IR_PACKET_MAX && in_ram(a1, (uint8_t)x[12]) &&
-                s_api->ir_send_packet((uint8_t)a0, (const void*)(uintptr_t)a1, (uint8_t)x[12]);
+            r = (uint8_t)x[12] <= HH_IR_PACKET_MAX && emu_in_ram(a1, (uint8_t)x[12]) &&
+                s_api->ir_send_packet((uint8_t)a0, emu_ram_at(a1), (uint8_t)x[12]);
             break;
         case M_IR_RECEIVE_PACKET:
-            r = in_ram(a0, sizeof(hh_ir_packet_t)) && s_api->ir_receive_packet((hh_ir_packet_t*)(uintptr_t)a0);
+            r = emu_in_ram(a0, sizeof(hh_ir_packet_t)) && s_api->ir_receive_packet((hh_ir_packet_t*)emu_ram_at(a0));
             break;
         case M_IR_RECEIVE_SHOT:
-            r = in_ram(a0, sizeof(hh_ir_shot_t)) && s_api->ir_receive_shot((hh_ir_shot_t*)(uintptr_t)a0);
+            r = emu_in_ram(a0, sizeof(hh_ir_shot_t)) && s_api->ir_receive_shot((hh_ir_shot_t*)emu_ram_at(a0));
             break;
         case M_IR_SEND_SHOT:
-            r = in_ram(a0, sizeof(hh_ir_shot_t)) && s_api->ir_send_shot((const hh_ir_shot_t*)(uintptr_t)a0);
+            r = emu_in_ram(a0, sizeof(hh_ir_shot_t)) && s_api->ir_send_shot((const hh_ir_shot_t*)emu_ram_at(a0));
             break;
         case M_IR_SEND_RAW:
             // as on the badge (app_host.c): the app's own data, not its stack
-            r = !(a0 & 1) && a0 >= HH_APP_RAM_BASE && in_ram(a0, 2 * (uint16_t)a1) &&
-                s_api->ir_send_raw((const uint16_t*)(uintptr_t)a0, (uint16_t)a1, x[12]);
+            r = !(a0 & 1) && a0 >= HH_APP_RAM_BASE && emu_in_ram(a0, 2 * (uint16_t)a1) &&
+                s_api->ir_send_raw((const uint16_t*)emu_ram_at(a0), (uint16_t)a1, x[12]);
             break;
         case M_CHARGING: r = s_api->charging(); break;
         case M_USB_POWER: r = s_api->usb_power(); break;

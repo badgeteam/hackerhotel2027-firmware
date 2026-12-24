@@ -55,7 +55,8 @@ def hold_chord(e, seconds):
             last = e.frame
             frames.append({i for i, v in enumerate(last[1:]) if v})
         time.sleep(0.005)
-    e.buttons(0)
+    if e.boot_rom is None:
+        e.buttons(0)
     return frames, (e.boot_rom - start if e.boot_rom else None)
 
 

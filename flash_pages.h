@@ -19,6 +19,14 @@
 #define PERSIST_FLASH_SIZE 0x400u
 #define PERSIST_FLASH_BASE (STORE_FLASH_BASE + STORE_ITEMS_SIZE)
 
+// Read bytes at a flash address. The emulator maps the store file at a
+// host-selected address, while the badge can read flash directly.
+#ifdef HH_EMU
+const void* FlashPages_Data(uint32_t addr);
+#else
+static inline const void* FlashPages_Data(uint32_t addr) { return (const void*)(uintptr_t)addr; }
+#endif
+
 // Erases the page at addr (page-aligned), unless it is erased (all 0xFF)
 // already.
 void FlashPages_Erase(uint32_t addr);

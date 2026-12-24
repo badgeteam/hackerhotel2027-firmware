@@ -50,6 +50,15 @@
 //   0x40 BOOT_ROM                              reply, then reboot into the USB boot ROM
 //                                              (as UPDATE in the menu), to flash new firmware
 //   0x41 FW_INFO                               the reply carries the firmware's identity
+//   0x42 MEM_READ       addr (4, LE), length   the reply carries `length` bytes (1 .. 56)
+//                                              from `addr`: tools/dump_bootrom.py. Only
+//                                              memory the CH643 maps (code flash, boot ROM,
+//                                              vendor and option bytes, SRAM, peripherals,
+//                                              PFIC); else result 1. Whole words when addr
+//                                              and length are multiples of 4, else bytes.
+//                                              A peripheral register reads as the firmware
+//                                              would: a read that clears a flag clears it.
+//                                              The emulator refuses every read.
 //
 //   0xFF QUERY                                 no effect, just the status reply
 // Anything else is ignored (but still gets a status reply).
@@ -65,6 +74,7 @@
 //   after NAME_GET: [8..39] the owner's name (NUL-padded) -- 40 bytes
 //   after FW_INFO: [8..55] "HH27-STARFISH-FW S<store layout> <git commit>"
 //   (NUL-padded) -- 56 bytes
+//   after MEM_READ, if [2] is 0: [8..8+length-1] the bytes
 
 #define APP_MODE_CUSTOM 1         // showing whatever the host (or the firmware) last wrote
 #define APP_MODE_FLASH_PATTERN 2  // playing an animation or a text from the store on repeat
@@ -89,6 +99,7 @@ void WebUSB_HandleCommand(void);
 void WebUSB_Poll(void);
 
 #define FW_INFO_LEN 48
+#define MEM_READ_MAX 56  // MEM_READ: the most bytes a 64-byte reply holds after the status
 
 // True once the host asked for BOOT_ROM and has its reply: the main loop
 // then reboots into the boot ROM. Call every pass with the elapsed time.

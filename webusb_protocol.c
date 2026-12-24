@@ -33,6 +33,7 @@
 #define CMD_BRIGHTNESS 0x32
 #define CMD_BOOT_ROM 0x40
 #define CMD_FW_INFO 0x41
+#define CMD_MEM_READ 0x42  // address (4 bytes, little-endian), length: the reply carries the bytes
 #define CMD_IR_RAW 0x50  // reply: count, then that many marks / spaces (infrared_raw_read)
 #define CMD_IR_SHOT 0x51  // team, trigger, command, parameter: send a shot (tools/badge.py shoot)
 #define CMD_QUERY 0xFF
@@ -59,6 +60,8 @@ static volatile bool s_name_reply;     // NAME_GET: the reply carries the name
 static volatile bool s_fw_reply;       // FW_INFO: the reply carries s_fw_info
 static volatile bool s_ir_raw_reply;   // IR_RAW: the reply carries the IR log
 static volatile bool s_boot_request;   // BOOT_ROM: reboot once the reply is out
+static uint32_t s_mem_addr;            // MEM_READ: the reply carries s_mem_len bytes
+static uint8_t s_mem_len;              // from here (0: no MEM_READ)
 static uint32_t s_boot_wait_ms;
 static volatile uint8_t s_run_request = STORE_NONE;
 
@@ -69,6 +72,39 @@ static void commit(void) {
         Store_SetBootItem(index);
         s_run_request = index;
     }
+}
+
+#ifndef HH_EMU
+// MEM_READ reads only memory the CH643 maps (CH643RM 1.2). A load from a
+// reserved address faults, and the fault handler (ch32fun's
+// DefaultIRQHandler) spins forever: the badge would hang until it is
+// powered off.
+static const struct {
+    uint32_t base, size;
+} s_mem_regions[] = {
+    {0x00000000, 0xF800},   // code flash, or the boot ROM when it runs (an alias)
+    {0x08000000, 0xF800},   // code flash, 62K
+    {0x1FFF0000, 0x0D00},   // system flash: the boot ROM, 3K + 256
+    {0x1FFFF700, 0x0200},   // vendor bytes (flash size, unique ID), option bytes
+    {0x20000000, 0x5000},   // SRAM, 20K
+    {0x40000000, 0x27400},  // peripherals, TIM2 .. USBPD
+    {0xE000E000, 0x2000},   // PFIC, SysTick
+};
+#endif
+
+static bool mem_readable(uint32_t addr, uint32_t len) {
+#ifdef HH_EMU
+    (void)addr;
+    (void)len;
+    return false;  // the emulator runs on the PC: there is no CH643 memory to read
+#else
+    for (unsigned i = 0; i < sizeof s_mem_regions / sizeof s_mem_regions[0]; i++) {
+        uint32_t off = addr - s_mem_regions[i].base;  // wraps for an address below base
+        if (addr >= s_mem_regions[i].base && off < s_mem_regions[i].size && len <= s_mem_regions[i].size - off)
+            return true;
+    }
+    return false;
+#endif
 }
 
 // The USB interrupt only copies a command here; the main loop runs it
@@ -115,6 +151,7 @@ __attribute__((optimize("no-jump-tables"))) static void handle_command(const uin
     s_name_reply = false;
     s_fw_reply = false;
     s_ir_raw_reply = false;
+    s_mem_len = 0;
 
     switch (data[0]) {
         case CMD_SET_PIXEL:
@@ -214,6 +251,18 @@ __attribute__((optimize("no-jump-tables"))) static void handle_command(const uin
         case CMD_FW_INFO:
             s_fw_reply = true;
             break;
+
+        case CMD_MEM_READ: {
+            uint32_t addr = 0;
+            for (int i = 0; i < 4 && i + 1 < len; i++) addr |= (uint32_t)data[1 + i] << (8 * i);
+            if (len < 6 || !data[5] || data[5] > MEM_READ_MAX || !mem_readable(addr, data[5])) {
+                s_result = STORE_ERR_ARGS;
+            } else {
+                s_mem_addr = addr;
+                s_mem_len = data[5];
+            }
+            break;
+        }
 
         case CMD_IR_RAW:
             s_ir_raw_reply = true;
@@ -332,6 +381,20 @@ void WebUSB_Poll(void) {
         buffer[8] = (uint8_t)n;
         for (unsigned i = 0; i < n; i++) buffer[9 + 2 * i] = (uint8_t)raw[i], buffer[10 + 2 * i] = (uint8_t)(raw[i] >> 8);
         len = 9 + 2 * (int)n;
+    } else if (s_mem_len) {
+        // Whole words when the address and the length allow it, else bytes:
+        // some peripheral registers only read right as a word
+#ifndef HH_EMU  // mem_readable refuses every read there
+        if (!((s_mem_addr | s_mem_len) & 3)) {
+            for (unsigned i = 0; i < s_mem_len; i += 4) {
+                uint32_t v = *(const volatile uint32_t*)(uintptr_t)(s_mem_addr + i);
+                for (int k = 0; k < 4; k++) buffer[8 + i + k] = (uint8_t)(v >> (8 * k));
+            }
+        } else {
+            for (unsigned i = 0; i < s_mem_len; i++) buffer[8 + i] = *(const volatile uint8_t*)(uintptr_t)(s_mem_addr + i);
+        }
+#endif
+        len = 8 + s_mem_len;
     }
     USBFS_SendEndpoint(USB_EP_TX, len);
     s_reply_pending = false;

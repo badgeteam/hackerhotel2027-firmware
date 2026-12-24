@@ -59,5 +59,13 @@ Out of scope:
   program, or a web page that you gave WebUSB access to the badge, can
   replace the firmware. This is out of scope. Only connect the badge to
   hosts and pages that you trust.
+- **Reading the chip's memory from the USB host.** The `MEM_READ`
+  command (0x42) reads any memory the chip maps: the firmware, the boot
+  ROM, the item store, RAM and the peripheral registers. A read from a
+  peripheral register has the effect it has for the firmware, such as
+  clearing a flag. That is a debugging tool, and no more than a host can
+  do anyway: it can flash any firmware (see above). A `MEM_READ` that
+  crashes the badge, or reads an address outside the regions in
+  `webusb_protocol.c`, is in scope.
 - **Problems in `ch32fun/`** that do not affect this firmware. Report
   those to [ch32fun](https://github.com/cnlohr/ch32fun).

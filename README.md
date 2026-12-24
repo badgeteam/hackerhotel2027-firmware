@@ -462,6 +462,7 @@ the persistent record at 61 .. 62 KB. In RAM, the firmware is at
 | `webusb_protocol.h` | the USB protocol |
 | `usb_descriptors.h` | the USB descriptors: WinUSB for Windows (Microsoft OS 2.0), the WebUSB landing page, the serial number |
 | `tools/badge.py` | the item store, the name, run and stop, from the command line (needs pyusb); `--serial` picks one of several badges; `bringup` lights the LEDs one at a time and prints their designators |
+| `tools/dump_bootrom.py` | saves the chip's boot ROM (the system flash, 0x1FFF0000, 3328 bytes) to a file, with the `MEM_READ` command (needs pyusb) |
 | `tools/hw_test/hw_test.sh` | tests a real badge on USB: USB edge cases, a protocol fuzz, the item store, infrared timing, and shots with a HH2025 banana. Leaves the badge as it was. Not in CI. See `CONTRIBUTING.md` |
 | `tools/deploy_webui.sh` | publishes `webui/` of the current commit to a web server |
 | `tools/extract_board_data.py` | makes `webui/board_data.js` from the KiCad board in the hardware repository |
@@ -475,7 +476,7 @@ the persistent record at 61 .. 62 KB. In RAM, the firmware is at
 | `tools/board_test/run.sh` | checks that `tools/extract_board_data.py` makes the committed `webui/board_data.js` from the board (SKIP without it) |
 | `tools/bringup_test/run.sh` | checks `tools/badge.py bringup` on the emulator: the LED of each printed designator lights, and the badge shows its name tag after |
 | `tools/nametag_test/run.sh` | checks how the name tag shows banana shots, on the emulator |
-| `tools/usb_test/run.sh` | checks the USB descriptors' lengths on the PC, and the C + D boot ROM chord on the emulator |
+| `tools/usb_test/run.sh` | checks the USB descriptors' lengths on the PC, the C + D boot ROM chord on the emulator, and `MEM_READ` with `tools/dump_bootrom.py` |
 | `tools/nametag_app_test/run.sh` | checks the NAMETAG app (`apps/nametag`): badges that meet, the panel, a power cycle, a plain badge that drops packets, a badge with older firmware (SAY HI), banana shots, on emulators (its charging screen: `tools/charge_test/run.sh`) |
 | `tools/brightness_test/run.sh` | checks the brightness on the emulator: the start value, the USB command and `tools/badge.py brightness`, C / D outside apps, the level on the grid |
 | `tools/buttons_test/run.sh` | checks that B steps through the animations, texts and animation apps on the emulator and skips the other apps, that a tap of A puts the badge to sleep, and that an animation app leaves the buttons to the firmware |

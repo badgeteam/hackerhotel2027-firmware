@@ -129,6 +129,14 @@
    "recommended": false
   },
   {
+   "name": "PROXIMA",
+   "file": "proxima.hhapp",
+   "bytes": 1768,
+   "api": 10,
+   "description": "Proxima: nearby badges exchange infrared packets to gradually bring their red, green and blue fades into sync. After two silent broadcast intervals, each colour's fade rate starts to drift independently. A white ripple travels from the centre to the arm tips at startup and whenever another badge announces its arrival.",
+   "recommended": false
+  },
+  {
    "name": "RIPPLE",
    "file": "ripple.hhapp",
    "bytes": 508,

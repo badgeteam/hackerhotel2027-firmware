@@ -1,4 +1,4 @@
-// The animations (apps/ripple, galaxy, heart, twinkle, life, fire, hotel)
+// The animations (apps/ripple, galaxy, heart, twinkle, life, fire, hotel, proxima)
 // and apps/fx.h on the PC (mock_hh.h): fx.h's sine, colours, gamma and
 // phase; the layout's polar table; each animation changes over time, lights
 // the grid, the outline and the arms, and is an animation (HH_ANIMATION():
@@ -21,6 +21,7 @@ APP(twinkle)
 APP(life)
 APP(fire)
 APP(hotel)
+APP(proxima)
 uint32_t life_population(void);
 void life_kill(void);
 
@@ -33,7 +34,7 @@ typedef struct {
 
 #define ANIM(name) {#name, name##_init, name##_tick, &name##_animation}
 static const anim_t ANIMS[] = {
-    ANIM(ripple), ANIM(galaxy), ANIM(heart), ANIM(twinkle), ANIM(life), ANIM(fire), ANIM(hotel),
+    ANIM(ripple), ANIM(galaxy), ANIM(heart), ANIM(twinkle), ANIM(life), ANIM(fire), ANIM(hotel), ANIM(proxima),
 };
 
 static void run(const anim_t* a, uint32_t ms, uint8_t pressed) {

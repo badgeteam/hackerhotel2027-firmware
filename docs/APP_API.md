@@ -226,6 +226,11 @@ the firmware drops them (it has no SAY HI any more); while an app runs,
 the app gets them like any other. `apps/four` (4 in a row) uses `'F'`, and is a
 full example: invites, moves, answers and sending again.
 
+`apps/proxima` uses `'P'` to synchronize RGB fades. Its seven-byte payload
+contains a flags byte (bit 0 marks startup), three signed period offsets
+from 1 s in 2 ms units and three remaining times in 5 ms units. Both
+triples are in red, green, blue order.
+
 `apps/nametag` (NAMETAG) uses `'H'` and `'R'`, the packets of the SAY
 HI that older firmware has, so that it also swaps names with those
 badges. After the name it can put a NUL and one info byte (`0x10` | the

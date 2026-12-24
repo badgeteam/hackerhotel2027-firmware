@@ -9,6 +9,12 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2026 the badge.team contributors"
 SPDX-License-Identifier = "MIT"
 
+[[annotations]]
+path = "webui/apps/swoosh.hhapp"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Pascal"
+SPDX-License-Identifier = "CC0-1.0 OR MIT"
+
 # A copy of ch32fun (https://github.com/cnlohr/ch32fun), with its own
 # license in ch32fun/LICENSE
 [[annotations]]

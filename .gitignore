@@ -11,3 +11,5 @@ tools/emu/build/
 webui/firmware/
 webui/version.json
 __pycache__/
+.vscode
+

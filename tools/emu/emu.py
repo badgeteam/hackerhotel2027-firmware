@@ -52,8 +52,8 @@ to change) and opens it (--no-browser not). Click "Connect emulator" there: the 
 emulator as it talks to a badge over WebUSB. Any browser works, not only
 the ones with WebUSB.
 
-Infrared: every emulator on this PC shares one "room" (UDP broadcast on
-127.255.255.255:8028), so apps on two emulators can reach each other.
+Infrared: every emulator on this PC shares one "room" (UDP multicast on
+loopback), so apps on two emulators can reach each other.
 --no-ir leaves the room.
 """
 import argparse
@@ -79,7 +79,7 @@ sys.path.insert(0, str(REPO / "tools"))
 import factory_image  # noqa: E402
 EMU = HERE / "build" / "hh27-emu"
 WEB_PORT = 8027
-IR_ADDR = ("127.255.255.255", 8028)
+IR_ADDR = ("239.255.27.27", 8028)
 
 # bit in the "b" message, by silkscreen letter (apps/hhapp.h HH_BTN_*), and
 # the switch on the board
@@ -188,24 +188,29 @@ class WebBridge:
 
 
 class IrRoom:
-    """The emulators' shared infrared: a UDP broadcast only this PC sees.
+    """The emulators' shared infrared: a UDP multicast only this PC sees.
     Each packet starts with a random sender id, so an emulator skips its own."""
 
     def __init__(self):
         self.me = os.urandom(4)
+        loopback = socket.inet_aton("127.0.0.1")
+        # macOS needs a separate sender, whose source address is unicast.
+        self.sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sender.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, loopback)
+        self.sender.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 0)
         self.sock = s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         if hasattr(socket, "SO_REUSEPORT"):
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         s.bind(IR_ADDR)
+        s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(IR_ADDR[0]) + loopback)
         s.setblocking(False)
 
     def send(self, address, command):
-        self.sock.sendto(self.me + b"I" + bytes([address & 0xFF, address >> 8, command]), IR_ADDR)
+        self.sender.sendto(self.me + b"I" + bytes([address & 0xFF, address >> 8, command]), IR_ADDR)
 
     def send_packet(self, packet):
-        self.sock.sendto(self.me + b"P" + packet, IR_ADDR)
+        self.sender.sendto(self.me + b"P" + packet, IR_ADDR)
 
     def received(self):
         """("i <address> <command>" or "p <hex>") lines for hh27-emu"""
@@ -482,4 +487,5 @@ def main():
             shutil.rmtree(scratch, ignore_errors=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

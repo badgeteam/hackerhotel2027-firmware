@@ -3,9 +3,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// The emulated RAM, mapped at the address it has on the chip: the app runs
-// there as it does on the badge (HH_APP_RAM_BASE), and the 8 KB below it,
-// the firmware's RAM on the chip, is the app's stack here.
+// The app sees the same RAM addresses as on the badge. The 8 KB below
+// HH_APP_RAM_BASE, the firmware's RAM on the chip, is the app's stack here.
 #define EMU_RAM_BASE 0x20000000u
 #define EMU_RAM_SIZE 0x5000u
 #define EMU_STACK_TOP 0x20002000u
@@ -16,6 +15,22 @@
 #define EMU_ROM_SIZE 0x1000u
 #define EMU_TRAP_BASE 0x1F100000u
 #define EMU_RETURN 0x1F1FFFF0u  // the return address of a call from the emulator
+
+// Host mappings for the app's memory. Translate only addresses whose
+// ranges have been checked, or addresses known to be in the mapping.
+extern uint8_t* emu_ram;
+extern uint8_t* emu_rom;
+
+static inline bool emu_in_ram(uint32_t addr, uint32_t len) {
+    return addr >= EMU_RAM_BASE && len <= EMU_RAM_SIZE && addr - EMU_RAM_BASE <= EMU_RAM_SIZE - len;
+}
+
+static inline bool emu_in_rom(uint32_t addr, uint32_t len) {
+    return addr >= EMU_ROM_BASE && len <= EMU_ROM_SIZE && addr - EMU_ROM_BASE <= EMU_ROM_SIZE - len;
+}
+
+static inline uint8_t* emu_ram_at(uint32_t addr) { return emu_ram + (addr - EMU_RAM_BASE); }
+static inline uint8_t* emu_rom_at(uint32_t addr) { return emu_rom + (addr - EMU_ROM_BASE); }
 
 void emu_log(const char* fmt, ...) __attribute__((format(__printf__, 1, 2)));
 

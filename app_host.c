@@ -195,16 +195,22 @@ bool AppHost_Check(const hh_app_header_t* h, uint32_t length) {
 bool AppHost_Start(const uint8_t* image, uint32_t length, const char* name) {
     const hh_app_header_t* h = (const hh_app_header_t*)image;
     if (!AppHost_Check(h, length)) return false;
-    char* load_end = (char*)(uintptr_t)h->load_end;
-    char* bss_end = (char*)(uintptr_t)h->bss_end;
-    memcpy((void*)(uintptr_t)HH_APP_RAM_BASE, image, (uint32_t)(uintptr_t)load_end - HH_APP_RAM_BASE);
-    memset(load_end, 0, (size_t)(bss_end - load_end));
+    uint32_t load_end = (uint32_t)(uintptr_t)h->load_end;
+    uint32_t bss_end = (uint32_t)(uintptr_t)h->bss_end;
+#ifdef HH_EMU
+    uint8_t* ram = emu_ram_at(HH_APP_RAM_BASE);
+#else
+    uint8_t* ram = (uint8_t*)HH_APP_RAM_BASE;
+#endif
+    uint32_t load_size = load_end - HH_APP_RAM_BASE;
+    memcpy(ram, image, load_size);
+    memset(ram + load_size, 0, bss_end - load_end);
 #ifndef HH_EMU
     // fence.i (the build has no Zifencei, so spelled out): the copy is code now
     __asm__ volatile(".insn i 0x0F, 1, x0, x0, 0" ::: "memory");
 #endif
 
-    s_app = (const hh_app_header_t*)HH_APP_RAM_BASE;
+    s_app = (const hh_app_header_t*)ram;
     s_exit = false;
     s_pressed = s_held = 0;
     s_millis = 0;

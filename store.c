@@ -7,7 +7,7 @@
 
 #define ITEMS_SIZE STORE_ITEMS_SIZE
 
-static const store_item_t* item_at(uint32_t offset) { return (const store_item_t*)(uintptr_t)(STORE_FLASH_BASE + offset); }
+static const store_item_t* item_at(uint32_t offset) { return FlashPages_Data(STORE_FLASH_BASE + offset); }
 
 static uint32_t page_align(uint32_t n) { return (n + FLASH_PAGE_SIZE - 1) & ~(FLASH_PAGE_SIZE - 1); }
 
@@ -76,17 +76,19 @@ void Store_EraseAll(void) {
 }
 
 int Store_Delete(uint8_t index) {
-    const store_item_t* item = Store_Item(index);
-    if (!item) return STORE_ERR_NOT_FOUND;
+    uint8_t count;
+    uint32_t start = walk(index, &count);
+    if (count != index) return STORE_ERR_NOT_FOUND;
+    uint32_t next = next_offset(start);
+    if (!next) return STORE_ERR_NOT_FOUND;
     s_writing = false;  // an upload going on would start after the old end
 
-    uint32_t start = (uint32_t)((uintptr_t)item - STORE_FLASH_BASE);
-    uint32_t gap = next_offset(start) - start;  // the deleted item's pages
+    uint32_t gap = next - start;  // the deleted item's pages
     uint32_t end = end_offset();
     // Upwards, page by page: each target page lies below its source page,
     // and every source page is read before a later target overwrites it
     for (uint32_t src = start + gap; src < end; src += FLASH_PAGE_SIZE) {
-        memcpy(s_page, (const void*)(uintptr_t)(STORE_FLASH_BASE + src), FLASH_PAGE_SIZE);
+        memcpy(s_page, item_at(src), FLASH_PAGE_SIZE);
         FlashPages_Erase(STORE_FLASH_BASE + src - gap);
         FlashPages_Program(STORE_FLASH_BASE + src - gap, s_page);
     }

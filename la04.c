@@ -7,6 +7,9 @@
 #include <string.h>
 #include "apps/hhapp.h"
 #include "layout.h"
+#ifdef HH_EMU
+#include "emu.h"
+#endif
 
 #define N 384   // positions: the grid, the outline, then RGB (the order of LA04_Next's output loop)
 #define NG 208  // grid positions
@@ -59,6 +62,8 @@ _Static_assert(sizeof(la04_ram_t) <= HH_APP_RAM_SIZE, "LA04 state must fit the a
 #ifdef LA04_RAM_IN_BSS  // host builds (tools/codec_test)
 static la04_ram_t s_ram;
 #define R (&s_ram)
+#elif defined(HH_EMU)
+#define R ((la04_ram_t*)emu_ram_at(HH_APP_RAM_BASE))
 #else
 #define R ((la04_ram_t*)(uintptr_t)HH_APP_RAM_BASE)
 #endif

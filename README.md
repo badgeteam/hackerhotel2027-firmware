@@ -350,6 +350,14 @@ make -C tools/emu
 python3 tools/emu/emu.py --web
 ```
 
+On macOS, build with the Xcode Command Line Tools and launch with a Python
+that includes Tkinter. For example, with `uv` installed:
+
+```sh
+make -C tools/emu
+uv run --managed-python --python 3.13 python tools/emu/emu.py --web
+```
+
 The window shows the badge. Use these keys:
 
 | Key | |
